@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#08382b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="大连夹胡有声版">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>大连麻将 · 夹胡练习（有声版）</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+:root{--bg:#08382b;--felt:#0e6b4f;--felt2:#0a543e;--ink:#f4f7f2;--muted:#a9c8bb;--gold:#f2c14e;--line:#2b7d60}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
+/* 全屏铺满：取消宽度上限，字号随屏幕短边(vmin)自适应放大，手机上仍保持原尺寸 */
+#app{height:100%;height:100vh;height:100dvh;width:100%;margin:0 auto;padding:clamp(5px,1.1vmin,16px) clamp(6px,1.4vmin,24px) clamp(6px,1.4vmin,24px);display:flex;flex-direction:column;gap:clamp(5px,1.1vmin,16px)}
+.topbar{display:flex;justify-content:space-between;align-items:center;flex:none;font-size:clamp(13px,3.1vmin,26px)}
+.brand{font-weight:800;letter-spacing:.4px}.brand span{color:var(--gold);font-weight:600;font-size:clamp(11px,2.6vmin,22px);margin-left:5px}
+.topbar button{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:clamp(4px,1vmin,11px) clamp(8px,1.9vmin,22px);font-size:clamp(11px,2.7vmin,22px);margin-left:clamp(5px,1.1vmin,13px)}
+.topbar button#btnCheat.active{background:var(--gold);color:#3a2a00;border-color:var(--gold);font-weight:800}
+
+/* ===== 设置菜单（收纳顶栏按钮，精简界面；兼容安卓9 旧 WebView）===== */
+.settings-wrap{position:relative;z-index:15}
+.topbar button#btnSettings{color:var(--gold);border-color:var(--gold);font-weight:800;background:rgba(232,194,90,.10)}
+.settings-menu{display:none;position:absolute;right:0;top:100%;margin-top:6px;min-width:150px;
+  background:#102b1f;border:1px solid var(--line);border-radius:10px;padding:6px;
+  box-shadow:0 6px 22px rgba(0,0,0,.5);flex-direction:column;gap:4px;z-index:15}
+.settings-menu.open{display:flex}
+.settings-menu button{margin:0;width:100%;text-align:center;white-space:nowrap;
+  background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--ink);
+  border-radius:7px;padding:8px 12px;font-size:clamp(12px,2.7vmin,20px)}
+.settings-menu button#btnCheat.active{background:var(--gold);color:#3a2a00;border-color:var(--gold);font-weight:800}
+.settings-menu button#btnSound{color:var(--gold);border-color:var(--gold)}
+.settings-menu button#btnSound.muted{color:var(--muted);border-color:var(--line)}
+.settings-menu button#btnBgm{color:var(--gold);border-color:var(--gold)}
+.settings-menu button#btnBgm.on{background:var(--gold);color:#3a2a00;border-color:var(--gold);font-weight:800}
+body.landscape .settings-menu button{font-size:1.9vmin;padding:.8vmin 1.6vmin;margin:0;border-radius:.7vmin}
+/* 关于弹窗四标签页 */
+.about-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.about-tab{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--muted);
+  border-radius:7px;padding:6px 12px;font-size:clamp(11px,2.5vmin,17px);cursor:pointer}
+.about-tab.active{background:var(--gold);color:#3a2a00;border-color:var(--gold);font-weight:800}
+.about-pane{display:none}
+.about-pane.active{display:block}
+
+.topbar button#btnSound{color:var(--gold);border-color:var(--gold)}
+.topbar button#btnSound.muted{color:var(--muted);border-color:var(--line)}
+.topbar button#btnBgm{color:var(--gold);border-color:var(--gold)}
+.topbar button#btnBgm.on{background:var(--gold);color:#3a2a00;border-color:var(--gold);font-weight:800}
+.modal .bgm-item{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:9px;padding:9px 12px;margin:7px 0;cursor:pointer}
+.modal .bgm-item:hover{border-color:var(--gold)}
+.modal .bgm-item.sel{border-color:var(--gold);background:rgba(232,197,106,.12)}
+.modal .bgm-item .nm{font-weight:700}
+.modal .bgm-item .sub{font-size:.82em;color:var(--muted)}
+.modal .bgm-item .tag{color:var(--gold);font-size:.9em}
+.modal .bgm-vol{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:.9em;color:var(--muted)}
+.modal .bgm-vol input{flex:1;accent-color:var(--gold)}
+.table{flex:1;min-height:0;display:grid;grid-template-columns:1fr minmax(96px,clamp(120px,17vmin,230px)) 1fr;grid-template-rows:auto 1fr auto;gap:clamp(4px,.9vmin,12px);padding:clamp(5px,1.1vmin,16px);border-radius:clamp(12px,2.6vmin,28px);
+  background:radial-gradient(circle at 50% 32%,var(--felt),var(--felt2));box-shadow:inset 0 0 34px rgba(0,0,0,.4);overflow:hidden}
+.seat{display:flex;flex-direction:column;gap:clamp(3px,.65vmin,9px);min-width:0;overflow:hidden}
+.seat-top{grid-column:2;grid-row:1;align-items:center}
+.seat-left{grid-column:1;grid-row:2;align-items:flex-start;justify-content:center}
+.seat-right{grid-column:3;grid-row:2;align-items:flex-end;justify-content:center}
+.seat-bottom{grid-column:1/4;grid-row:3;align-items:center;justify-content:flex-end}
+.seatname{font-size:clamp(10px,2.5vmin,21px);color:var(--muted);white-space:nowrap}
+.seatname .dot{color:var(--gold);font-size:clamp(8px,2vmin,16px)}
+.seatname .ready{color:#fff;background:#c98a2e;border-radius:4px;padding:0 4px;font-size:clamp(9px,2.2vmin,17px);margin-left:3px}
+.hand{display:flex;flex-wrap:wrap;gap:1px;max-width:100%;justify-content:center;overflow:hidden}
+.seat-left .hand,.seat-right .hand{justify-content:flex-start}
+.melds,.discards{display:flex;flex-wrap:wrap;gap:2px;max-width:100%;max-height:2.5em;overflow:hidden;justify-content:center}
+.meld{display:inline-flex;gap:1px}
+.score{font-size:clamp(10px,2.5vmin,20px);color:var(--gold)}
+.tile{display:inline-flex;align-items:center;justify-content:center;line-height:1;flex:none;user-select:none;position:relative;
+  width:1.85em;height:2.55em;font-size:clamp(16px,3.9vmin,31px);background:linear-gradient(#fffdf6,#efe7d4);border:1px solid #c9bea4;border-bottom:3px solid #b8ab8e;border-radius:4px;color:#222;overflow:hidden}
+.tile .mj{width:100%;height:100%;display:block}
+.mj-num{font-size:17px;font-weight:900;fill:#1c5f9c;font-family:KaiTi,STKaiti,SimHei,sans-serif}
+.mj-wan{font-size:19px;font-weight:900;fill:#c0392b;font-family:KaiTi,STKaiti,SimHei,sans-serif}
+.tile.revealed{outline:1px solid var(--gold)}
+.tile.back{background:linear-gradient(135deg,#2b8a68,#16694d);border-color:#0d513b;position:relative}
+.tile.back:after{content:"";width:52%;height:52%;border:1px solid rgba(255,255,255,.32);border-radius:2px}
+.seat-top .tile,.seat-left .tile,.seat-right .tile{font-size:clamp(9px,2.4vmin,20px);width:1.8em;height:2.45em}
+.seat-bottom .tile{font-size:clamp(18px,4.2vmin,34px)}
+/* 平板/宽屏：玩家手牌放大约3倍好点牌；三家牌适度放大(列窄，放3倍会竖叠爆屏)；窄屏手机(<560px)保持原样。
+   注意：安卓9 老 WebView 不支持 clamp()，这里一律用纯 vw/vmin，避免 font-size 被丢弃 */
+@media (min-width:560px){
+  .seat-bottom .tile{font-size:10vw;width:1.6em;height:2.2em}
+  .seat-top .tile,.seat-left .tile,.seat-right .tile{font-size:3.6vw;width:1.8em;height:2.45em}
+  .tile.bao{font-size:5.8vw}
+}
+.tile.mine{cursor:pointer}
+.tile.mine:active{transform:translateY(2px)}
+.tile.drawn{margin-left:.55em}
+.tile.hint{outline:2px solid var(--gold)}
+.tile.bao{font-size:clamp(16px,3.9vmin,31px)}
+.center{grid-column:2;grid-row:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,1.4vmin,16px);
+  background:rgba(0,0,0,.14);border-radius:12px;padding:clamp(4px,1vmin,14px);text-align:center}
+.wallinfo{font-size:clamp(11px,2.7vmin,22px)}.wallinfo b{color:var(--gold);font-size:clamp(14px,3.3vmin,27px)}
+.baobox{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:clamp(10px,2.5vmin,20px);color:var(--muted)}
+.turninfo{font-size:clamp(10px,2.5vmin,20px);color:var(--gold);font-weight:700}
+.konginfo{font-size:clamp(9px,2.2vmin,17px);color:#f0d98a;background:rgba(0,0,0,.18);border-radius:5px;padding:1px 6px}
+.waitinfo{font-size:clamp(10px,2.5vmin,20px);min-height:1.2em}
+.actionbar{display:flex;flex-wrap:wrap;gap:clamp(5px,1.1vmin,14px);justify-content:center;align-items:center;min-height:clamp(38px,8.5vmin,74px);flex:none}
+.actionbar button{font-size:clamp(12px,2.9vmin,24px);padding:clamp(7px,1.6vmin,16px) clamp(12px,2.7vmin,26px);border-radius:8px;border:1px solid #4b9b7d;background:#12694e;color:#fff;font-weight:600}
+.actionbar button.primary{background:var(--gold);color:#3a2a00;border-color:#d9a52a}
+.actionbar button.ghost{background:transparent;color:var(--muted);border-color:#3b6e5b}
+.endmsg{width:100%;text-align:center;font-weight:700;color:var(--gold);font-size:clamp(13px,3.1vmin,25px)}
+.claimtitle{width:100%;text-align:center;font-size:clamp(11px,2.7vmin,21px);color:var(--muted)}
+.logwrap{height:clamp(44px,9vmin,80px);overflow-y:auto;overflow-x:hidden;flex:none;font-size:clamp(10px,2.5vmin,20px);color:var(--muted);line-height:1.55;-webkit-overflow-scrolling:touch}
+.logwrap div{white-space:normal;overflow-wrap:break-word;padding:1px 0}
+.logwrap::-webkit-scrollbar{width:5px}.logwrap::-webkit-scrollbar-thumb{background:rgba(242,193,78,.5);border-radius:3px}
+.modal{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.68);display:none;align-items:center;justify-content:center;padding:18px;z-index:20}
+.modal.show{display:flex}
+.modal .card{background:#0f4a38;border:1px solid var(--line);border-radius:14px;max-width:540px;max-height:82vh;overflow:auto;padding:16px 18px;font-size:clamp(13px,3vmin,22px);line-height:1.65}
+.modal h2{margin:0 0 8px;font-size:clamp(16px,3.8vmin,28px);color:var(--gold)}
+.modal h3{margin:12px 0 4px;font-size:clamp(14px,3.2vmin,24px)}
+.modal ul{padding-left:19px;margin:6px 0}
+.modal button{background:var(--gold);color:#3a2a00;border:0;border-radius:8px;padding:8px 16px;font-weight:700;margin-top:10px;font-size:clamp(13px,3vmin,22px)}
+.modal .card a{text-decoration:underline}
+.modal ol{margin:6px 0;padding-left:22px}.modal li{margin:3px 0}
+.changelog{max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(0,0,0,.16)}
+.cl-item{padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.12);font-size:clamp(11px,2.6vmin,18px);line-height:1.5}
+.cl-item:last-child{border-bottom:0}
+.cl-date{display:inline-block;color:var(--gold);font-weight:700;margin-right:8px}
+.ver-card{border:1px solid var(--line);border-radius:9px;background:rgba(0,0,0,.18);padding:9px 11px;margin:9px 0}
+.ver-title{color:var(--gold);font-weight:800;font-size:.95em;margin-bottom:5px}
+.ver-link{word-break:break-all;background:rgba(0,0,0,.26);border-radius:6px;padding:7px 9px;margin:4px 0;font-size:.86em}
+.ver-link a{color:var(--gold)}
+.ver-steps{margin:4px 0 2px;padding-left:20px;color:#d7e8df;font-size:.85em;line-height:1.55}
+.ver-steps li{margin:2px 0}
+/* 访问统计面板 */
+body.offline-build #btnStats,body.offline-build [data-act="stats"]{display:none}
+.stat-summary{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.stat-box{flex:1 1 120px;background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.stat-box b{display:block;color:var(--gold);font-size:1.35em;margin-top:2px;word-break:break-all}
+.stat-table{width:100%;border-collapse:collapse;font-size:.82em;margin-top:8px}
+.stat-table th,.stat-table td{border-bottom:1px solid rgba(255,255,255,.12);padding:5px 6px;text-align:left;vertical-align:top;word-break:break-word}
+.stat-table th{color:var(--gold);position:sticky;top:0;background:#0f4a38}
+.stat-table tr:nth-child(even) td{background:rgba(0,0,0,.12)}
+.stat-note{color:#bcd7c9;font-size:.78em;line-height:1.5}
+#btnStatsRefresh{margin-left:8px}
+.login-card{max-width:360px;width:100%}
+.login-card label{display:block;margin:10px 0 4px;color:var(--muted)}
+.login-card input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.24);color:var(--ink);font-size:1em}
+.login-err{color:#ffb4a8;min-height:1.3em;margin-top:8px;font-size:.85em}
+.login-card .btnrow{display:flex;gap:10px;justify-content:flex-end}
+/* ===== 横屏版布局（由 body.landscape 类控制，可由「横屏/竖屏」按钮强制切换，不依赖物理方向）=====
+   横屏 CSS 视口约 1280×800：庄家+对家13张牌各铺满一行，弃牌完整显示满了自动换两行，信息栏可滚动。
+   安卓9 老 WebView 不支持 clamp()，一律用纯 vw/vmin */
+body.landscape #app{gap:.5vmin;padding:.5vmin 1vmin}
+body.landscape .topbar{font-size:2.3vmin}
+body.landscape .brand span{font-size:1.9vmin}
+body.landscape .topbar button{font-size:1.9vmin;padding:.5vmin 1.3vmin;margin-left:.7vmin;border-radius:.7vmin}
+/* 横屏 grid：第一行对家跨整行、第二行三家+中心、第三行庄家跨整行 */
+body.landscape .table{grid-template-columns:1fr 26vmin 1fr;grid-template-rows:auto 1fr auto;gap:.5vmin;padding:.6vmin;border-radius:1.4vmin}
+body.landscape .seat{gap:.2vmin}
+body.landscape .seat .hand,body.landscape .seat .melds,body.landscape .seat .discards{flex:none}
+body.landscape .seat-top{grid-column:1/4;grid-row:1}
+body.landscape .seat-left{grid-column:1;grid-row:2}
+body.landscape .center{grid-column:2;grid-row:2}
+body.landscape .seat-right{grid-column:3;grid-row:2}
+body.landscape .seat-bottom{grid-column:1/4;grid-row:3}
+body.landscape .seatname,body.landscape .score{font-size:2.2vmin}
+body.landscape .seatname .ready{font-size:1.9vmin}
+/* 庄家+对家手牌一行铺满（nowrap），三家紧凑 */
+body.landscape .seat-bottom .hand,body.landscape .seat-top .hand{flex-wrap:nowrap;gap:1px;justify-content:center;max-width:100%}
+body.landscape .seat-bottom .tile{font-size:2.87vw;width:1.55em;height:1.6em}
+body.landscape .seat-top .tile{font-size:3.5vw;width:1.55em;height:1.6em}
+body.landscape .seat-left .tile,body.landscape .seat-right .tile{font-size:4.2vmin;width:1.25em;height:1.4em}
+body.landscape .seat-left,body.landscape .seat-right{position:relative}
+body.landscape .seat-left .score,body.landscape .seat-right .score{position:absolute;top:0;right:0}
+body.landscape .tile.bao{font-size:3vmin}
+body.landscape .tile.drawn{margin-left:.35em}
+/* 弃牌/吃碰牌完整显示：不裁切下半部（旧版负 margin + overflow 会把牌底压掉一截） */
+body.landscape .discards{flex-wrap:wrap;max-height:none;overflow:visible;gap:1px;justify-content:center}
+body.landscape .discards .tile{font-size:4.3vmin;width:1.65em;height:1.45em}
+body.landscape .melds{flex-wrap:nowrap;max-height:none;overflow:visible;gap:1px;justify-content:center}
+body.landscape .melds .tile{font-size:4.3vmin;width:1.65em;height:1.45em}
+body.landscape .seat-left,body.landscape .seat-right{overflow:visible}
+body.landscape .center{gap:.9vmin;padding:.8vmin;width:100%;height:100%;justify-content:space-evenly}
+body.landscape .wallinfo{font-size:2.8vmin}.wallinfo b{font-size:3.5vmin}
+body.landscape .baobox,body.landscape .turninfo,body.landscape .waitinfo,body.landscape .konginfo{font-size:2.3vmin}
+body.landscape .actionbar{min-height:5.6vmin;gap:.8vmin}
+body.landscape .actionbar button{font-size:1.9vmin;padding:.6vmin 1.6vmin}
+body.landscape .logwrap{height:8.5vmin;font-size:1.8vmin}
+body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
+@media (max-height:430px){.logwrap{height:26px}.topbar{font-size:12px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="brand">大连麻将 <span>夹胡练习·有声版</span></div>
+    <div class="settings-wrap">
+      <button id="btnSettings" title="设置菜单">⚙ 设置</button>
+      <div class="settings-menu" id="settingsMenu">
+      <button id="btnSound" title="开关音效">🔊 音效</button>
+      <button id="btnBgm" title="背景音乐">🎵 音乐</button>
+      <button id="btnCheat">作弊</button>
+      <button id="btnRules">规则</button>
+      <button id="btnAbout">关于</button>
+      <button id="btnStats">统计</button>
+      <button id="btnLayout">横屏</button>
+      <button id="btnNew">新一局</button>
+      </div>
+    </div>
+  </div>
+  <div class="table" id="table">
+    <div class="seat seat-top" id="seat2"></div>
+    <div class="seat seat-left" id="seat3"></div>
+    <div class="center" id="center"></div>
+    <div class="seat seat-right" id="seat1"></div>
+    <div class="seat seat-bottom" id="seat0"></div>
+  </div>
+  <div class="actionbar" id="actionbar"></div>
+  <div class="logwrap" id="log"></div>
+</div>
+
+<div class="modal" id="bgmModal">
+  <div class="card">
+    <h2>🎵 背景音乐</h2>
+    <p>选一首循环播放的游戏音乐（本地文件、离线可用）。音乐音量已压低，不会盖过报牌发音。再次点击已选曲目可停止。</p>
+    <div id="bgmList"></div>
+    <div class="bgm-vol">音量 <input type="range" id="bgmVolume" min="0" max="1" step="0.05" value="0.32"></div>
+    <button id="btnBgmClose">关闭</button>
+  </div>
+</div>
+
+<div class="modal" id="aboutModal">
+  <div class="card">
+    <h2>关于 · 大连夹胡练习（有声版）</h2>
+    <div class="about-tabs">
+      <button class="about-tab active" data-tab="rules">规则</button>
+      <button class="about-tab" data-tab="author">关于作者</button>
+      <button class="about-tab" data-tab="changelog">更新日志</button>
+      <button class="about-tab" data-tab="versions">版本介绍说明</button>
+    </div>
+    <div class="about-pane active" data-pane="rules">
+<p>本游戏按你确认的口径实现：<b>只能夹胡（只胡一张）</b>。赢牌张必须以<b>坎张</b>（如 5、7 夹 6）或<b>边张</b>（1、2 胡 3 或 8、9 胡 7）补成顺子；<b>两面张不算胡</b>（如 5、6 听 4 或 7、2、3 听 1 或 4）。单钓、手把一、纯碰碰胡也都不算胡。</p>
+    <h3>胡牌门槛（必须同时满足）</h3>
+    <ul>
+      <li>已开门（吃过、碰过或杠过，禁止门清胡）</li>
+      <li>三色全：条、饼、万三门都有</li>
+      <li>有幺九：含 1 或 9，有风牌字牌可免</li>
+      <li>至少一刻子；中、发、白做将可免</li>
+      <li>至少一顺子</li>
+      <li><b>2、8 不能做将</b>：2万/2条/2饼、8万/8条/8饼不能当将牌（将牌是这个对子），因此也不能靠它们听牌胡牌；风牌字牌不受限</li>
+      <li><b>不能手把一</b>：最多只能有 <b>3 组</b>吃碰杠；绝不允许四副全亮，也不能在任何时候手里只剩一张牌</li>
+    </ul>
+    <h3>三种杠（自己回合的按钮 / 对手打出时的选择）</h3>
+    <ul>
+      <li><b>暗杠</b>：自己摸牌后手里凑齐 4 张相同，点「暗杠」</li>
+      <li><b>补杠</b>：已碰出刻子后，又摸到第 4 张相同，点「补杠」把碰升级成杠</li>
+      <li><b>明杠</b>：对手打出一张、自己手里有 3 张相同，点「杠」直接杠</li>
+      <li>杠后从牌墙补一张再出牌；中发白不能杠</li>
+      <li>上家打出的牌若既能吃又能碰（或能杠），会同时列出多种选择由你挑</li>
+    </ul>
+    <h3>宝牌系统</h3>
+    <ul>
+      <li>第一个报夹听的人掷骰定宝，自己报听后不能再换听</li>
+      <li>宝牌正好是听的牌 → 直接<b>冲宝</b>胡牌，+2 番</li>
+      <li>报听后摸到宝牌 → <b>摸宝</b>胡牌，+1 番（部分玩法记 +2）</li>
+      <li>宝牌共 4 张：<b>打出或被吃碰杠公开满 3 张，加上定宝翻出的 1 张，四张全部现面</b>（牌墙已摸不到宝）时，由听牌者<b>重新摸宝</b>；新宝若正好是听牌则直接冲宝</li>
+    </ul>
+    <h3>杠分（大连规则）</h3>
+    <ul>
+      <li>明杠、补杠：三家各付 <b>1 倍底分</b>；暗杠：三家各付 <b>2 倍底分</b></li>
+      <li>杠分不即时结算，<b>只有胡牌者通收</b>（三家各付的总和全给胡牌者）</li>
+      <li>荒庄流局时杠分不计</li>
+    </ul>
+    <h3>计分</h3>
+    <p>底番 1 番，夹胡 +1，冲宝 +2，自摸 +1。得分 = 2^(番数−1) × 底分。点炮只有放炮家赔（多输 1 番）；自摸三家都赔。牌墙剩 7 墩荒庄，庄家连庄。</p>
+    <p style="color:#bcd7c9;font-size:12px">单机练习版：AI 会自动碰吃、开杠、抢先报听，供练习手速与听牌判断使用。可从「⚙ 设置 → 规则」或「关于 → 规则」标签查看本页。</p>
+    </div>
+    <div class="about-pane" data-pane="author">
+<h3>作者</h3>
+    <p><b>李开</b>　抖音：<b>Xiaokai27629</b><br><span style="color:#bcd7c9;font-size:.85em">使用 WorkBuddy 生成</span></p>
+    <h3>有声版说明</h3>
+    <p style="color:#bcd7c9;font-size:12px;line-height:1.7">本版本全部发音为<b style="color:var(--gold2)">本地音频文件</b>，随游戏一起安装在设备上，<b style="color:var(--gold2)">不依赖网络语音</b>。打牌报真实牌名，吃、碰、听、胡各有汉语发音；声音按先后顺序完整播放，游戏会自动等声音播完再进行下一步，不会叠音。「⚙ 设置」里的「🔊 音效」可随时开关。<br>原「大连夹胡」无声版继续保留、不再更新；本版为独立的新应用与新网址，可同时安装使用。</p>
+    </div>
+    <div class="about-pane" data-pane="changelog">
+<h3>更新日志（升级记录）</h3>
+    <div class="changelog">
+      <div class="cl-item"><span class="cl-date">2026-12-11 10:50</span><div>整理大连麻将夹胡规则与快速胡牌技巧，生成可打印 Word《大连麻将夹胡打法速查手册》。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-12 22:42</span><div>网页版游戏初版（HTML5/PWA）：136张牌、开门/三色全/幺九/刻子/顺子、单张夹胡、宝牌（冲宝/摸宝/换宝）、点炮自摸计分、AI自动吃碰报听；300局模拟验证。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 11:21</span><div>用 Capacitor 打包安卓 APK，安装到手机（vivo V2353A）。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 中午</span><div>万/饼/条换成真实麻将 SVG 牌面；终局公开四家手牌；新增作弊模式实时公开手牌。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 下午</span><div>完善三种杠（暗杠/补杠/明杠）与吃碰双选；修复杠后牌张守恒。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 下午</span><div>宝牌四张全现由听牌者重新摸宝；杠分按大连规则；新增规则按钮。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 下午</span><div>发布网页版在线链接，iPhone 可添加到主屏幕全屏使用。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 傍晚</span><div>安装到安卓平板（SCOPE sp1099x）；全屏适配横竖屏，兼容安卓9 旧 WebView。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 傍晚</span><div>修复平板上规则按钮点击无反应（inset 兼容问题）。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 傍晚</span><div>修复夹胡判定 BUG：严禁两面张，只许坎张/边张。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 傍晚</span><div>修复已报听玩家不响应点炮胡的 BUG。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 16:30</span><div>手机覆盖安装最新版（含全部修复）。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 16:49</span><div>平板玩家手牌按屏宽放大铺满，比三家牌更大、更好操作。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 16:57</span><div>新增「关于」按钮：作者信息、网页版安装方法、持续更新的升级记录。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 17:40</span><div>平板版牌面大幅放大（约3倍）更好看牌点牌，手机版保持不变；修复安卓9 旧 WebView 不支持 clamp() 导致牌变小的问题。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 17:51</span><div>改为横屏版：庄家13张手牌铺满一行、四家紧凑排布充分利用横向空间；底部操作栏新增「关于」按钮；作者信息更新为「李开 抖音:Xiaokai27629」。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 18:19</span><div>新增「横屏/竖屏」切换按钮（顶栏+操作栏），横竖屏布局可一键互转、兼容共存；横屏庄家+对家13张牌均一行；打出的弃牌完整显示、一行满自动换行成两行；底部信息栏改为可滚动显示全部记录。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 18:53</span><div>横屏布局牌面比例调整：庄家手牌缩小至原来70%，上家/下家手牌放大至200%，四家打出的弃牌统一放大至200%（最多两行完整显示）。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 19:56</span><div>横屏四家弃牌牌面面积再加大约50%，吃碰牌改为与弃牌同大小；左右两家布局重排、中央信息栏加宽并放大文字；网页版新增访问统计（时间/次数/IP/设备信息）与「统计」按钮，明细可在网页版查看。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 21:51</span><div>网页版访问统计加登录验证（用户名+密码，云端校验、账号密码不明文存页面）；修复横屏吃碰牌与弃牌下半部被裁切的问题，牌面完整显示。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-13 22:48</span><div>安卓 APK 上传到云端提供免费下载，并在「关于」底部加入安卓版下载地址与安装指导。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-14 17:37</span><div>新增大连规则：2、8 数牌（2万/2条/2饼、8万/8条/8饼）不能做将牌，因此也不能靠它们听牌、胡牌；胡牌与听牌判定同步生效，风牌字牌不受限。规则弹窗已补充说明。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-14 17:48</span><div>牌面图案优化：一条换成真实麻将的孔雀开屏图案（更精致）；七条、七饼上面三个改为斜排，与三条三饼一致，符合真实麻将样式。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-14 19:45</span><div><b>独立分支「有声版」首发</b>：原无声版完整保留不再开发；本版新增本地汉语语音——打牌报牌名、吃、碰、听（第四声 tìng）、胡，39 个 MP3 随应用离线内置，不依赖网络。音频串行队列 + 游戏节奏等待，声音播完才推进下一步，绝不叠音。顶栏可开关音效。独立应用名与独立网址。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-14 20:45</span><div>新增<b>背景音乐</b>：顶栏「🎵 音乐」可选 4 首约 3 分钟的经典名曲循环播放（四季·夏 / 土耳其进行曲 / 致爱丽丝 / 绿袖子），本地 MP3 离线可用、不依赖网络。音乐音量独立可调、默认压低不盖过报牌音；选择会被记住，下次打开自动续播。音乐与音效开关相互独立。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-14 21:10</span><div>规则统一：<b>禁止手把一</b>——最多 3 组吃碰杠，不能四副全亮，也不允许手里只剩一张牌；无声版、有声版网页与 APK 同步生效。「关于」页集中列出无声版/有声版的网页版与 APK 四个入口及安装方法。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-14 21:55</span><div><b>界面精简 + 背景音乐更换</b>：顶栏所有按钮（音效/音乐/作弊/规则/关于/统计/横竖屏/新一局）收进「⚙ 设置」下拉菜单，主界面只留设置入口；底部「规则」按钮取消，规则并入「关于」弹窗。关于弹窗改为四个标签页：规则 / 关于作者 / 更新日志 / 版本介绍说明。背景音乐换成 4 首现成游戏音乐：<b>垂樱朦胧月夜 / 妖精音乐会 / 活力满满 / 暑假冒险</b>（免费可商用、专业制作，本地离线内置）。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-14 22:20</span><div><b>背景音乐改为每次打开随机播放</b>：有声版每次打开 App 都从 4 首游戏音乐里随机选一首自动播放，不再记住上次选曲；音量记忆保留。若系统拦截自动播放，会在首次点击屏幕时自动开始。</div></div>
+    </div>
+
+    <p style="color:#bcd7c9;font-size:.82em;line-height:1.6">提示：APK 仅适用于安卓手机/平板；iPhone/iPad 请用上方网页版的「添加到主屏幕」。两个版本可以同时安装，互不覆盖。</p>
+    <button id="btnCloseAbout">知道了</button>
+    </div>
+    <div class="about-pane" data-pane="versions">
+<h3>全部版本入口与安装方法（四个链接）</h3>
+    <p style="color:#bcd7c9;font-size:.82em;line-height:1.6">无声版与有声版互相独立，可同时安装使用。网页版适配 iPhone / iPad / 安卓；APK 仅用于安卓手机 / 平板。</p>
+
+    <div class="ver-card">
+      <div class="ver-title">① 无声版 · 网页版</div>
+      <div class="ver-link"><a href="https://dalian-jiahu.app.workbuddy.host/?sharecode=GTQUK4EJ6D" target="_blank" rel="noopener">https://dalian-jiahu.app.workbuddy.host/?sharecode=GTQUK4EJ6D</a></div>
+      <ol class="ver-steps">
+        <li><b>iPhone / iPad</b>：用 Safari 打开 → 底部分享按钮 → 添加到主屏幕 → 名称「大连夹胡」→ 添加，桌面图标全屏打开</li>
+        <li><b>安卓</b>：用浏览器打开 → 菜单 → 添加到主屏幕 / 安装应用 → 桌面图标全屏打开</li>
+      </ol>
+    </div>
+
+    <div class="ver-card">
+      <div class="ver-title">② 无声版 · 安卓 APK</div>
+      <div class="ver-link"><a href="https://dalian-jiahu.app.workbuddy.host/apk/dalian-jiahu.apk?sharecode=GTQUK4EJ6D" target="_blank" rel="noopener">https://dalian-jiahu.app.workbuddy.host/apk/dalian-jiahu.apk?sharecode=GTQUK4EJ6D</a></div>
+      <ol class="ver-steps">
+        <li>安卓手机/平板浏览器打开链接下载 APK；iPhone 不能装 APK，请用上面的网页版方法</li>
+        <li>下载后点通知栏文件；没有则到 <b>文件管理 → 下载</b> 找 <b>dalian-jiahu.apk</b></li>
+        <li>点击安装；提示未知来源时到 <b>设置 → 安全/隐私 → 安装未知应用</b> 给浏览器开启，再返回安装</li>
+        <li>桌面出现「<b>大连夹胡</b>」图标；旧版直接覆盖安装，无需卸载</li>
+      </ol>
+    </div>
+
+    <div class="ver-card">
+      <div class="ver-title">③ 有声版 · 网页版</div>
+      <div class="ver-link"><a href="https://dalian-jiahu-sound.app.workbuddy.host/?sharecode=3PZLVTLDPE" target="_blank" rel="noopener">https://dalian-jiahu-sound.app.workbuddy.host/?sharecode=3PZLVTLDPE</a></div>
+      <ol class="ver-steps">
+        <li><b>iPhone / iPad</b>：用 Safari 打开 → 底部分享按钮 → 添加到主屏幕 → 名称「大连夹胡有声版」→ 添加，桌面图标全屏打开</li>
+        <li><b>安卓</b>：用浏览器打开 → 菜单 → 添加到主屏幕 / 安装应用 → 桌面图标全屏打开</li>
+      </ol>
+    </div>
+
+    <div class="ver-card">
+      <div class="ver-title">④ 有声版 · 安卓 APK</div>
+      <div class="ver-link"><a href="https://dalian-jiahu-sound.app.workbuddy.host/apk/dalian-jiahu-sound.apk?sharecode=3PZLVTLDPE" target="_blank" rel="noopener">https://dalian-jiahu-sound.app.workbuddy.host/apk/dalian-jiahu-sound.apk?sharecode=3PZLVTLDPE</a></div>
+      <ol class="ver-steps">
+        <li>安卓手机/平板浏览器打开链接下载 APK；iPhone 不能装 APK，请用上面的网页版方法</li>
+        <li>下载后点通知栏文件；没有则到 <b>文件管理 → 下载</b> 找 <b>dalian-jiahu-sound.apk</b></li>
+        <li>点击安装；提示未知来源时到 <b>设置 → 安全/隐私 → 安装未知应用</b> 给浏览器开启，再返回安装</li>
+        <li>桌面出现「<b>大连夹胡有声版</b>」图标；旧版直接覆盖安装，无需卸载</li>
+      </ol>
+    </div>
+    
+    </div>
+    <button id="btnCloseAbout">知道了</button>
+  </div>
+</div>
+
+<div class="modal" id="statsModal">
+  <div class="card" style="max-width:760px">
+    <h2>网页版访问统计</h2>
+    <p class="stat-note">仅网页版记录：同一浏览器 30 分钟内只记一次。明细包含访问时间、IP 与设备信息，已加登录验证，请勿外传账号。</p>
+    <div class="stat-summary" id="statSummary"><div class="stat-box">加载中…</div></div>
+    <div style="max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px">
+      <table class="stat-table" id="statTable"><thead><tr><th>时间</th><th>IP</th><th>设备 / 系统</th><th>浏览器 / 屏幕</th><th>语言 / 来源</th></tr></thead><tbody><tr><td colspan="5">加载中…</td></tr></tbody></table>
+    </div>
+    <button id="btnStatsRefresh">刷新</button><button id="btnStatsLogout">退出登录</button><button id="btnCloseStats">关闭</button>
+  </div>
+</div>
+
+<div class="modal" id="loginModal">
+  <div class="card login-card">
+    <h2>统计登录</h2>
+    <p class="stat-note">查看访问统计需要管理员账号验证。</p>
+    <label for="statUser">用户名</label>
+    <input id="statUser" type="text" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <label for="statPass">密码</label>
+    <input id="statPass" type="password" autocomplete="current-password">
+    <div class="login-err" id="loginErr"></div>
+    <div class="btnrow"><button id="btnLoginCancel">取消</button><button id="btnLogin">登录</button></div>
+  </div>
+</div>
+
+<script src="stats.js"></script>
+<script src="logic.js"></script>
+<script src="sound.js"></script>
+<script src="bgm.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

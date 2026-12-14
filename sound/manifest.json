@@ -1,0 +1,15 @@
+{
+  "name": "大连麻将 · 夹胡练习（有声版）",
+  "short_name": "大连夹胡有声版",
+  "description": "按大连穷胡规则练习夹胡打法的单机麻将游戏（有声版，本地语音播报）",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#08382b",
+  "theme_color": "#08382b",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
