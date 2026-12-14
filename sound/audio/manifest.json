@@ -1,0 +1,173 @@
+{
+  "voice": "晓伊 zh-CN-XiaoyiNeural",
+  "style": "C 报牌名",
+  "rate": "1.8x (+80%)",
+  "generated": "2026-12-14T19:28:19",
+  "convention": {
+    "一条": "幺机",
+    "中": "红中",
+    "发": "发财",
+    "白": "白脸",
+    "东南西北": "东风/南风/西风/北风",
+    "听": "第四声（同音字 梃）"
+  },
+  "count": 39,
+  "files": [
+    {
+      "path": "tiles/bai.mp3",
+      "bytes": 4896
+    },
+    {
+      "path": "tiles/bing-1.mp3",
+      "bytes": 4752
+    },
+    {
+      "path": "tiles/bing-2.mp3",
+      "bytes": 4752
+    },
+    {
+      "path": "tiles/bing-3.mp3",
+      "bytes": 5184
+    },
+    {
+      "path": "tiles/bing-4.mp3",
+      "bytes": 5040
+    },
+    {
+      "path": "tiles/bing-5.mp3",
+      "bytes": 4752
+    },
+    {
+      "path": "tiles/bing-6.mp3",
+      "bytes": 4896
+    },
+    {
+      "path": "tiles/bing-7.mp3",
+      "bytes": 5040
+    },
+    {
+      "path": "tiles/bing-8.mp3",
+      "bytes": 4752
+    },
+    {
+      "path": "tiles/bing-9.mp3",
+      "bytes": 5040
+    },
+    {
+      "path": "tiles/fa.mp3",
+      "bytes": 5184
+    },
+    {
+      "path": "tiles/feng-bei.mp3",
+      "bytes": 4896
+    },
+    {
+      "path": "tiles/feng-dong.mp3",
+      "bytes": 4896
+    },
+    {
+      "path": "tiles/feng-nan.mp3",
+      "bytes": 5040
+    },
+    {
+      "path": "tiles/feng-xi.mp3",
+      "bytes": 5328
+    },
+    {
+      "path": "tiles/tiao-1.mp3",
+      "bytes": 4896
+    },
+    {
+      "path": "tiles/tiao-2.mp3",
+      "bytes": 5184
+    },
+    {
+      "path": "tiles/tiao-3.mp3",
+      "bytes": 5616
+    },
+    {
+      "path": "tiles/tiao-4.mp3",
+      "bytes": 5760
+    },
+    {
+      "path": "tiles/tiao-5.mp3",
+      "bytes": 5472
+    },
+    {
+      "path": "tiles/tiao-6.mp3",
+      "bytes": 5328
+    },
+    {
+      "path": "tiles/tiao-7.mp3",
+      "bytes": 5616
+    },
+    {
+      "path": "tiles/tiao-8.mp3",
+      "bytes": 5472
+    },
+    {
+      "path": "tiles/tiao-9.mp3",
+      "bytes": 5328
+    },
+    {
+      "path": "tiles/wan-1.mp3",
+      "bytes": 4896
+    },
+    {
+      "path": "tiles/wan-2.mp3",
+      "bytes": 4896
+    },
+    {
+      "path": "tiles/wan-3.mp3",
+      "bytes": 5184
+    },
+    {
+      "path": "tiles/wan-4.mp3",
+      "bytes": 5184
+    },
+    {
+      "path": "tiles/wan-5.mp3",
+      "bytes": 4752
+    },
+    {
+      "path": "tiles/wan-6.mp3",
+      "bytes": 5040
+    },
+    {
+      "path": "tiles/wan-7.mp3",
+      "bytes": 5184
+    },
+    {
+      "path": "tiles/wan-8.mp3",
+      "bytes": 4896
+    },
+    {
+      "path": "tiles/wan-9.mp3",
+      "bytes": 4896
+    },
+    {
+      "path": "tiles/zhong.mp3",
+      "bytes": 5040
+    },
+    {
+      "path": "events/chow.mp3",
+      "bytes": 4464
+    },
+    {
+      "path": "events/pong.mp3",
+      "bytes": 4320
+    },
+    {
+      "path": "events/ready-standard.mp3",
+      "bytes": 5184
+    },
+    {
+      "path": "events/ready.mp3",
+      "bytes": 5040
+    },
+    {
+      "path": "events/win.mp3",
+      "bytes": 5328
+    }
+  ]
+}
