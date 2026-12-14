@@ -1,0 +1,27 @@
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Node / Capacitor 构建产物
+node_modules/
+package-lock.json
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+www/
+dist/
+
+# 本地调试与临时文件
+*.log
+*.tmp
+*.bak
+__pycache__/
+*.pyc
+.DS_Store
+
+# 注意：APK、音频、BGM 与截图属于交付资源，均纳入版本控制，不予忽略
