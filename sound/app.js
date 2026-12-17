@@ -473,6 +473,20 @@
     return '<span class="tile ' + t[1] + ' ' + cls + '">' + tileFace(t) + '</span>';
   }
 
+  // 作弊模式：牌墙提示。wall 数组尾部为下一张要摸的牌（pop 摸牌）。
+  // part='next' 返回接下来的5张（按摸牌先后），part='tail' 返回牌墙开头/最后的5张。
+  function wallPeekHTML(part) {
+    if (!cheatMode || !S || !S.wall.length) return '';
+    var tiles = part === 'next' ? S.wall.slice(-5).reverse() : S.wall.slice(0, 5);
+    if (!tiles.length) return '';
+    var label = part === 'next' ? '接下来摸' : '牌墙末尾';
+    var cls = part === 'next' ? 'peek-next' : 'peek-tail';
+    return '<div class="wallpeek ' + cls + '"><span class="wp-label">' + label + '</span>' +
+      '<span class="wp-tiles">' + tiles.map(function (t) {
+        return '<span data-t="' + t + '" class="tile ' + t[1] + ' peek">' + tileFace(t) + '</span>';
+      }).join('') + '</span></div>';
+  }
+
   // 是否公开该玩家手牌：作弊模式，或牌局已结束
   function handRevealed(idx) { return cheatMode || S.phase === 'over' || idx === 0; }
 
@@ -514,13 +528,17 @@
     }
     var p0 = S.players[0];
     var wallDun = Math.max(0, Math.ceil((S.wall.length - DEAD_WALL + 1) / 2));
+    var peekTop = wallPeekHTML('next');
+    var peekBottom = wallPeekHTML('tail');
     $('center').innerHTML =
+      peekTop +
       '<div class="wallinfo">牌墙 <b>' + wallDun + '</b> 墩</div>' +
       '<div class="baobox"><span>宝牌' + (S.bao ? ' · 剩 ' + baoRemaining() + ' 张' : '') + '</span>' +
       (S.bao ? tileHTML(S.bao.tile, 'bao') : '<span style="font-size:11px">未定宝</span>') + '</div>' +
       (S.kongRecords.length ? '<div class="konginfo">杠分池 ' + S.kongPool + ' 分（胡牌者收）</div>' : '') +
       '<div class="turninfo">' + (S.phase === 'play' ? '轮到 ' + S.players[S.turn].name : '本局结束') + '</div>' +
-      '<div class="waitinfo">' + (p0.ready ? '你听 ' + L.tileText(p0.wait) : '') + '</div>';
+      '<div class="waitinfo">' + (p0.ready ? '你听 ' + L.tileText(p0.wait) : '') + '</div>' +
+      peekBottom;
     $('btnCheat').classList.toggle('active', cheatMode);
     $('btnCheat').textContent = cheatMode ? '作弊中' : '作弊';
     if (S.phase === 'play' && S.turn !== 0 && !S.pending) $('actionbar').innerHTML = '';
@@ -571,7 +589,7 @@
       (cheatMode ? '关闭作弊' : '作弊模式') + '</button>';
     html += '<button class="ghost" data-act="about">关于</button>';
     html += '<button class="ghost" data-act="stats">统计</button>';
-    html += '<button class="ghost" data-act="layout">' + (isLandscapeLayout() ? '竖屏' : '横屏') + '</button>';
+    html += '<button class="ghost" data-act="settings">⚙ 设置</button>';
     $('actionbar').innerHTML = html;
     bindActions();
   }
@@ -590,7 +608,7 @@
     html += '<button class="ghost" data-act="pass">过</button>';
     html += '<button class="ghost" data-act="about">关于</button>';
     html += '<button class="ghost" data-act="stats">统计</button>';
-    html += '<button class="ghost" data-act="layout">' + (isLandscapeLayout() ? '竖屏' : '横屏') + '</button>';
+    html += '<button class="ghost" data-act="settings">⚙ 设置</button>';
     $('actionbar').innerHTML = html;
     bindActions();
   }
@@ -609,7 +627,7 @@
     html += '<button class="primary" data-act="new">再来一局</button>';
     html += '<button class="ghost" data-act="about">关于</button>';
     html += '<button class="ghost" data-act="stats">统计</button>';
-    html += '<button class="ghost" data-act="layout">' + (isLandscapeLayout() ? '竖屏' : '横屏') + '</button>';
+    html += '<button class="ghost" data-act="settings">⚙ 设置</button>';
     $('actionbar').innerHTML = html;
     bindActions();
   }
@@ -695,6 +713,9 @@
       case 'layout':
         toggleLayout();
         break;
+      case 'settings':
+        toggleSettings();
+        break;
     }
   }
 
@@ -750,7 +771,7 @@
       var sel = playing && BGM.current() === t.id;
       var d = document.createElement('div');
       d.className = 'bgm-item' + (sel ? ' sel' : '');
-      d.innerHTML = '<div><div class="nm">' + t.name + '</div><div class="sub">经典名曲 · 约3分钟循环</div></div><div class="tag">' + (sel ? '✓ 播放中' : '▶ 播放') + '</div>';
+      d.innerHTML = '<div><div class="nm">' + t.name + '</div><div class="sub">' + (t.desc || '本地游戏音乐 · 循环') + '</div></div><div class="tag">' + (sel ? '✓ 播放中' : '▶ 播放') + '</div>';
       d.onclick = function () {
         if (BGM.isOn() && BGM.current() === t.id) BGM.stop();
         else BGM.play(t.id);
@@ -810,21 +831,43 @@
       })(tabs[i]);
     }
   })();
-  // —— 设置菜单（收纳顶栏按钮）——
+  // —— 设置菜单：由底部操作栏「⚙ 设置」按钮唤出 ——
+  var settingsMenuEl = $('settingsMenu');
+  function closeSettings() {
+    if (settingsMenuEl) settingsMenuEl.classList.remove('open');
+  }
+  // 把菜单定位到底部「设置」按钮上方，兼容横竖屏；老 WebView 用绝对坐标而非 inset
+  function positionSettings() {
+    if (!settingsMenuEl) return;
+    var btn = document.querySelector('#actionbar button[data-act="settings"]');
+    if (!btn) return;
+    var r = btn.getBoundingClientRect();
+    var mh = settingsMenuEl.offsetHeight || 240;
+    var mw = settingsMenuEl.offsetWidth || 150;
+    var left = Math.max(6, Math.min(r.left + r.width / 2 - mw / 2, window.innerWidth - mw - 6));
+    var top = r.top - mh - 8;
+    if (top < 6) top = Math.min(r.bottom + 8, window.innerHeight - mh - 6);
+    settingsMenuEl.style.left = left + 'px';
+    settingsMenuEl.style.top = Math.max(6, top) + 'px';
+    settingsMenuEl.style.bottom = 'auto';
+  }
+  function toggleSettings() {
+    if (!settingsMenuEl) return;
+    var willOpen = !settingsMenuEl.classList.contains('open');
+    if (willOpen) positionSettings();
+    settingsMenuEl.classList.toggle('open', willOpen);
+  }
   (function bindSettings() {
-    var btn = $('btnSettings'), menu = $('settingsMenu');
-    if (!btn || !menu) return;
-    function close() { menu.classList.remove('open'); }
-    btn.onclick = function (e) {
-      if (e.stopPropagation) e.stopPropagation();
-      menu.classList.toggle('open');
-    };
+    var menu = settingsMenuEl;
+    if (!menu) return;
     // 点菜单内任意项后自动收起（音效/作弊等状态按钮也收起，保持界面精简）
     menu.addEventListener('click', function (e) {
-      if (e.target && e.target.tagName === 'BUTTON') setTimeout(close, 60);
+      if (e.target && e.target.tagName === 'BUTTON') setTimeout(closeSettings, 60);
     });
     document.addEventListener('click', function (e) {
-      if (!menu.contains(e.target) && e.target !== btn) close();
+      if (!menu.contains(e.target) && !(e.target && e.target.getAttribute && e.target.getAttribute('data-act') === 'settings')) {
+        closeSettings();
+      }
     });
   })();
 

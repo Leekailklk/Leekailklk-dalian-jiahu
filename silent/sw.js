@@ -1,4 +1,4 @@
-var CACHE = 'dalian-mahjong-v9';
+var CACHE = 'dalian-mahjong-v10';
 var ASSETS = ['./', './index.html', './logic.js', './app.js', './stats.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', function (e) {

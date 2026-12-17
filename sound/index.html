@@ -23,12 +23,10 @@ body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSys
 .topbar button{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:clamp(4px,1vmin,11px) clamp(8px,1.9vmin,22px);font-size:clamp(11px,2.7vmin,22px);margin-left:clamp(5px,1.1vmin,13px)}
 .topbar button#btnCheat.active{background:var(--gold);color:#3a2a00;border-color:var(--gold);font-weight:800}
 
-/* ===== 设置菜单（收纳顶栏按钮，精简界面；兼容安卓9 旧 WebView）===== */
-.settings-wrap{position:relative;z-index:15}
-.topbar button#btnSettings{color:var(--gold);border-color:var(--gold);font-weight:800;background:rgba(232,194,90,.10)}
-.settings-menu{display:none;position:absolute;right:0;top:100%;margin-top:6px;min-width:150px;
+/* ===== 设置菜单：由底部操作栏的「设置」按钮唤出，向上弹层（兼容安卓9 旧 WebView）===== */
+.settings-menu{display:none;position:fixed;left:12px;bottom:80px;min-width:150px;
   background:#102b1f;border:1px solid var(--line);border-radius:10px;padding:6px;
-  box-shadow:0 6px 22px rgba(0,0,0,.5);flex-direction:column;gap:4px;z-index:15}
+  box-shadow:0 6px 22px rgba(0,0,0,.5);flex-direction:column;gap:4px;z-index:30}
 .settings-menu.open{display:flex}
 .settings-menu button{margin:0;width:100%;text-align:center;white-space:nowrap;
   background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--ink);
@@ -102,6 +100,14 @@ body.landscape .settings-menu button{font-size:1.9vmin;padding:.8vmin 1.6vmin;ma
 .baobox{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:clamp(10px,2.5vmin,20px);color:var(--muted)}
 .turninfo{font-size:clamp(10px,2.5vmin,20px);color:var(--gold);font-weight:700}
 .konginfo{font-size:clamp(9px,2.2vmin,17px);color:#f0d98a;background:rgba(0,0,0,.18);border-radius:5px;padding:1px 6px}
+/* 作弊模式：中间信息栏上/下部的牌墙提示 */
+.wallpeek{display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 5px;border-radius:6px;background:rgba(0,0,0,.2);max-width:100%}
+.wallpeek .wp-label{font-size:clamp(8px,1.9vmin,14px);color:#f0d98a;white-space:nowrap}
+.wallpeek .wp-tiles{display:flex;flex-wrap:wrap;gap:1px;justify-content:center;max-width:100%}
+.wallpeek .tile.peek{font-size:clamp(8px,1.9vmin,14px);width:1.35em;height:1.85em;border-radius:2px}
+.wallpeek.peek-next{border:1px solid rgba(240,217,138,.5)}
+.wallpeek.peek-tail{border:1px solid rgba(150,190,255,.45)}
+.wallpeek.peek-tail .wp-label{color:#a9c8ff}
 .waitinfo{font-size:clamp(10px,2.5vmin,20px);min-height:1.2em}
 .actionbar{display:flex;flex-wrap:wrap;gap:clamp(5px,1.1vmin,14px);justify-content:center;align-items:center;min-height:clamp(38px,8.5vmin,74px);flex:none}
 .actionbar button{font-size:clamp(12px,2.9vmin,24px);padding:clamp(7px,1.6vmin,16px) clamp(12px,2.7vmin,26px);border-radius:8px;border:1px solid #4b9b7d;background:#12694e;color:#fff;font-weight:600}
@@ -182,6 +188,7 @@ body.landscape .melds .tile{font-size:4.3vmin;width:1.65em;height:1.45em}
 body.landscape .seat-left,body.landscape .seat-right{overflow:visible}
 body.landscape .center{gap:.9vmin;padding:.8vmin;width:100%;height:100%;justify-content:space-evenly}
 body.landscape .wallinfo{font-size:2.8vmin}.wallinfo b{font-size:3.5vmin}
+body.landscape .wallpeek .wp-label{font-size:1.7vmin}body.landscape .wallpeek .tile.peek{font-size:1.7vmin;width:1.3em;height:1.75em}
 body.landscape .baobox,body.landscape .turninfo,body.landscape .waitinfo,body.landscape .konginfo{font-size:2.3vmin}
 body.landscape .actionbar{min-height:5.6vmin;gap:.8vmin}
 body.landscape .actionbar button{font-size:1.9vmin;padding:.6vmin 1.6vmin}
@@ -194,19 +201,6 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
 <div id="app">
   <div class="topbar">
     <div class="brand">大连麻将 <span>夹胡练习·有声版</span></div>
-    <div class="settings-wrap">
-      <button id="btnSettings" title="设置菜单">⚙ 设置</button>
-      <div class="settings-menu" id="settingsMenu">
-      <button id="btnSound" title="开关音效">🔊 音效</button>
-      <button id="btnBgm" title="背景音乐">🎵 音乐</button>
-      <button id="btnCheat">作弊</button>
-      <button id="btnRules">规则</button>
-      <button id="btnAbout">关于</button>
-      <button id="btnStats">统计</button>
-      <button id="btnLayout">横屏</button>
-      <button id="btnNew">新一局</button>
-      </div>
-    </div>
   </div>
   <div class="table" id="table">
     <div class="seat seat-top" id="seat2"></div>
@@ -217,6 +211,16 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
   </div>
   <div class="actionbar" id="actionbar"></div>
   <div class="logwrap" id="log"></div>
+  <div class="settings-menu" id="settingsMenu">
+    <button id="btnSound" title="开关音效">🔊 音效</button>
+    <button id="btnBgm" title="背景音乐">🎵 音乐</button>
+    <button id="btnCheat">作弊</button>
+    <button id="btnRules">规则</button>
+    <button id="btnAbout">关于</button>
+    <button id="btnStats">统计</button>
+    <button id="btnLayout">横屏</button>
+    <button id="btnNew">新一局</button>
+  </div>
 </div>
 
 <div class="modal" id="bgmModal">
