@@ -11,7 +11,8 @@
     pong: 'events/pong.mp3',
     ready: 'events/ready.mp3',      // 「听」读第四声（同音字「梃」tìng）
     'ready-standard': 'events/ready-standard.mp3',
-    win: 'events/win.mp3'
+    win: 'events/win.mp3',
+    victory: 'events/victory.mp3' // 胡牌后 3 秒欢快庆祝音效
   };
   var HONOR_ID = { '1': 'feng-dong', '2': 'feng-nan', '3': 'feng-xi', '4': 'feng-bei', '5': 'zhong', '6': 'fa', '7': 'bai' };
   var SUIT_ID = { m: 'wan', s: 'tiao', p: 'bing' };

@@ -71,7 +71,8 @@ body.landscape .settings-menu button{font-size:1.9vmin;padding:.8vmin 1.6vmin;ma
 .seat-left .hand,.seat-right .hand{justify-content:flex-start}
 .melds,.discards{display:flex;flex-wrap:wrap;gap:2px;max-width:100%;max-height:2.5em;overflow:hidden;justify-content:center}
 .meld{display:inline-flex;gap:1px}
-.score{font-size:clamp(10px,2.5vmin,20px);color:var(--gold)}
+.pscore{color:var(--gold);font-weight:800;margin-left:3px}
+.pscore.neg{color:#ff8a80}
 .tile{display:inline-flex;align-items:center;justify-content:center;line-height:1;flex:none;user-select:none;position:relative;
   width:1.85em;height:2.55em;font-size:clamp(16px,3.9vmin,31px);background:linear-gradient(#fffdf6,#efe7d4);border:1px solid #c9bea4;border-bottom:3px solid #b8ab8e;border-radius:4px;color:#222;overflow:hidden}
 .tile .mj{width:100%;height:100%;display:block}
@@ -169,15 +170,14 @@ body.landscape .seat-left{grid-column:1;grid-row:2}
 body.landscape .center{grid-column:2;grid-row:2}
 body.landscape .seat-right{grid-column:3;grid-row:2}
 body.landscape .seat-bottom{grid-column:1/4;grid-row:3}
-body.landscape .seatname,body.landscape .score{font-size:2.2vmin}
+body.landscape .seatname{font-size:2.2vmin}
 body.landscape .seatname .ready{font-size:1.9vmin}
 /* 庄家+对家手牌一行铺满（nowrap），三家紧凑 */
 body.landscape .seat-bottom .hand,body.landscape .seat-top .hand{flex-wrap:nowrap;gap:1px;justify-content:center;max-width:100%}
-body.landscape .seat-bottom .tile{font-size:2.87vw;width:1.55em;height:1.6em}
-body.landscape .seat-top .tile{font-size:3.5vw;width:1.55em;height:1.6em}
+body.landscape .seat-bottom .tile{font-size:3.5vw;width:1.55em;height:1.6em}
+body.landscape .seat-top .tile{font-size:2.75vw;width:1.55em;height:1.6em}
 body.landscape .seat-left .tile,body.landscape .seat-right .tile{font-size:4.2vmin;width:1.25em;height:1.4em}
 body.landscape .seat-left,body.landscape .seat-right{position:relative}
-body.landscape .seat-left .score,body.landscape .seat-right .score{position:absolute;top:0;right:0}
 body.landscape .tile.bao{font-size:3vmin}
 body.landscape .tile.drawn{margin-left:.35em}
 /* 弃牌/吃碰牌完整显示：不裁切下半部（旧版负 margin + overflow 会把牌底压掉一截） */
@@ -226,7 +226,7 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
 <div class="modal" id="bgmModal">
   <div class="card">
     <h2>🎵 背景音乐</h2>
-    <p>选一首循环播放的游戏音乐（本地文件、离线可用）。音乐音量已压低，不会盖过报牌发音。再次点击已选曲目可停止。</p>
+    <p>背景音乐<b>开局默认关闭</b>，选一首即循环播放（本地文件、离线可用），也可点「🎲 随机一首」。音乐音量已压低，不会盖过报牌发音。再次点击已选曲目可停止。</p>
     <div id="bgmList"></div>
     <div class="bgm-vol">音量 <input type="range" id="bgmVolume" min="0" max="1" step="0.05" value="0.32"></div>
     <button id="btnBgmClose">关闭</button>
@@ -275,8 +275,9 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
       <li>杠分不即时结算，<b>只有胡牌者通收</b>（三家各付的总和全给胡牌者）</li>
       <li>荒庄流局时杠分不计</li>
     </ul>
-    <h3>计分</h3>
-    <p>底番 1 番，夹胡 +1，冲宝 +2，自摸 +1。得分 = 2^(番数−1) × 底分。点炮只有放炮家赔（多输 1 番）；自摸三家都赔。牌墙剩 7 墩荒庄，庄家连庄。</p>
+    <h3>计分与坐庄</h3>
+    <p><b>四家开局各 200 分</b>，分数显示在各家名称后面，累计计分：<b>任一家输到负分，整场游戏结束</b>（可重新开局各 200 分）。底番 1 番，夹胡 +1，冲宝 +2，自摸 +1。得分 = 2^(番数−1) × 底分。点炮只有放炮家赔（多输 1 番）；自摸三家都赔。</p>
+    <p><b>轮流坐庄</b>：庄家胡牌则连庄；别人胡牌则庄家掉庄，由下一家坐庄；荒庄流局也连庄。下一局从新庄家开始摸牌。</p>
     <p style="color:#bcd7c9;font-size:12px">单机练习版：AI 会自动碰吃、开杠、抢先报听，供练习手速与听牌判断使用。可从「⚙ 设置 → 规则」或「关于 → 规则」标签查看本页。</p>
     </div>
     <div class="about-pane" data-pane="author">
@@ -316,6 +317,7 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
       <div class="cl-item"><span class="cl-date">2026-12-14 21:10</span><div>规则统一：<b>禁止手把一</b>——最多 3 组吃碰杠，不能四副全亮，也不允许手里只剩一张牌；无声版、有声版网页与 APK 同步生效。「关于」页集中列出无声版/有声版的网页版与 APK 四个入口及安装方法。</div></div>
       <div class="cl-item"><span class="cl-date">2026-12-14 21:55</span><div><b>界面精简 + 背景音乐更换</b>：顶栏所有按钮（音效/音乐/作弊/规则/关于/统计/横竖屏/新一局）收进「⚙ 设置」下拉菜单，主界面只留设置入口；底部「规则」按钮取消，规则并入「关于」弹窗。关于弹窗改为四个标签页：规则 / 关于作者 / 更新日志 / 版本介绍说明。背景音乐换成 4 首现成游戏音乐：<b>垂樱朦胧月夜 / 妖精音乐会 / 活力满满 / 暑假冒险</b>（免费可商用、专业制作，本地离线内置）。</div></div>
       <div class="cl-item"><span class="cl-date">2026-12-14 22:20</span><div><b>背景音乐改为每次打开随机播放</b>：有声版每次打开 App 都从 4 首游戏音乐里随机选一首自动播放，不再记住上次选曲；音量记忆保留。若系统拦截自动播放，会在首次点击屏幕时自动开始。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-20 11:37</span><div><b>v2.5.0 计分/坐庄与界面音效升级</b>：①四家开局各 <b>200 分</b>，分数显示在名称后，累计计分，任一家负分即整场结束；②<b>轮流坐庄</b>——胡牌者连庄，别人胡牌掉庄给下一家，荒庄连庄；③自家牌放大、对家牌缩小，自家明显大于对家；④移除主界面「关于」按钮，统一从「⚙ 设置 → 关于」进入；⑤背景音乐开局默认关闭，可在设置里选曲或「🎲 随机一首」；⑥报听音效改为「听（第四声）牌了」，胡牌后追加 3 秒欢快庆祝音效。</div></div>
     </div>
 
     <p style="color:#bcd7c9;font-size:.82em;line-height:1.6">提示：APK 仅适用于安卓手机/平板；iPhone/iPad 请用上方网页版的「添加到主屏幕」。两个版本可以同时安装，互不覆盖。</p>

@@ -1,5 +1,5 @@
 /* 背景音乐管理：4 首本地游戏音乐，循环播放。
-   每次打开 App 随机选一首自动播放（不记忆选曲），仅记忆音量。*/
+   游戏开始默认关闭；需要时在设置里手动选曲或「随机一首」，仅记忆音量。*/
 (function () {
   var TRACKS = [
     { id: 'hazy-moon',        name: '垂樱朦胧月夜', file: 'bgm/bgm-hazy-moon.mp3', desc: '东方和风 · 安静空灵' },
@@ -91,9 +91,7 @@
   function pickRandom() {
     return TRACKS[Math.floor(Math.random() * TRACKS.length)];
   }
-  function autoStart() {
-    doPlay(pickRandom()); // 每次打开随机一首
-  }
+  function playRandom() { return play(pickRandom().id); }
   function setVolume(v) {
     volume = Math.max(0, Math.min(1, Number(v) || 0));
     if (audio) audio.volume = volume;
@@ -103,7 +101,7 @@
   function isOn() { return !!currentId && !!audio && !audio.paused; }
 
   load();
-  autoStart();
+  // 游戏开始不自动播放背景音乐；由用户在设置中主动开启
 
   window.MJBgm = {
     tracks: TRACKS,
@@ -113,6 +111,6 @@
     getVolume: function () { return volume; },
     current: current,
     isOn: isOn,
-    autoStart: autoStart
+    playRandom: playRandom
   };
 })();

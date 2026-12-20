@@ -11,6 +11,9 @@
   var NAMES = ['你', '下家', '对家', '上家'];
   var DEAD_WALL = 14; // 牌墙留 7 墩
   var S = null, timer = null, cheatMode = false;
+  var START_SCORE = 200; // 四家开局各 200 分，累计计分；任一家负分即整场结束
+  function freshMatch() { return { scores: [START_SCORE, START_SCORE, START_SCORE, START_SCORE], dealer: 0, over: false }; }
+  var MATCH = freshMatch();
   var landscapeMode = null; // null=跟随物理方向, true=强制横屏布局, false=强制竖屏布局
   var generation = 0; // 局次：避免上一局排队的声音回调推进新局
 
@@ -128,24 +131,42 @@
     $('log').innerHTML = S.log.map(function (m) { return '<div>' + m + '</div>'; }).join('');
   }
 
-  function newGame() {
+  function newGame(opts) {
+    opts = opts || {};
+    var scores = opts.scores || MATCH.scores.slice();
+    var dealer = (opts.dealer === undefined) ? MATCH.dealer : opts.dealer;
+    MATCH.scores = scores.slice();
+    MATCH.dealer = dealer;
     clearTimeout(timer);
     generation++;
     SND.flush(); // 新一局：清掉上一局尚未播完的声音
     var wall = L.shuffle(L.buildWall());
     S = {
       wall: wall,
-      players: [0, 1, 2, 3].map(function (i) {
-        return { name: NAMES[i], hand: [], melds: [], discards: [], ready: false, wait: null, score: 0, lastDrawn: null };
+      players: scores.map(function (sc, i) {
+        return { name: NAMES[i], hand: [], melds: [], discards: [], ready: false, wait: null, score: sc, lastDrawn: null };
       }),
-      dealer: 0, turn: 0, phase: 'play', bao: null, firstReady: null,
+      dealer: dealer, turn: dealer, phase: 'play', bao: null, firstReady: null,
       lastDiscard: null, pending: null, hint: null, log: [], base: 1,
-      kongRecords: [], kongPool: 0
+      kongRecords: [], kongPool: 0,
+      nextDealer: dealer, matchOver: false // 庄家轮换：胡牌者连庄，他人胡牌则下一家坐庄
     };
     for (var p = 0; p < 4; p++) for (var k = 0; k < 13; k++) S.players[p].hand.push(S.wall.pop());
     for (var q = 0; q < 4; q++) S.players[q].hand = L.sortTiles(S.players[q].hand);
-    log('新一局开始 · 庄家：你');
-    beginTurn(0);
+    log('新一局开始 · 庄家：' + NAMES[dealer] + '（' + scores.join(' / ') + ' 分）');
+    beginTurn(dealer);
+  }
+
+  // 一局结束后的「再来一局」：分数累计、按庄家规则轮换；负分则整场结束，只能重新开局
+  function startNextRound() {
+    if (!S) { newGame(); return; }
+    if (S.matchOver) { MATCH = freshMatch(); newGame(); log('重新开局：四家各 ' + START_SCORE + ' 分'); return; }
+    var scores = S.players.map(function (p) { return p.score; });
+    if (S.phase === 'over') {
+      newGame({ scores: scores, dealer: S.nextDealer });
+    } else {
+      newGame({ scores: scores, dealer: S.dealer }); // 局中手动重新发牌：比分与庄家不变
+    }
   }
 
   /* ---------- 回合流程 ---------- */
@@ -423,6 +444,7 @@
     clearTimeout(timer);
     generation++;
     sfx('win');
+    sfx('victory'); // 胡牌语音后接 3 秒欢快庆祝音效（同一串行队列，不叠音）
     var p = S.players[idx];
     var r = L.calcWin(type, S.base);
     var names = { jian: '夹胡', dianpao: '点炮胡', zimo: '自摸', chongbao: '冲宝胡', mobao: '摸宝胡' };
@@ -454,6 +476,16 @@
       p.score += kongGain;
       log('杠分结算：' + p.name + ' 通收杠分 +' + kongGain + ' 分（其余三家各付 ' + totalUnit + '）');
     }
+    // 轮流坐庄：胡牌者连庄，别人胡牌则庄家下移一家
+    S.nextDealer = (idx === S.dealer) ? S.dealer : (S.dealer + 1) % 4;
+    log('庄家下一局：' + NAMES[S.nextDealer] + (S.nextDealer === S.dealer ? '（连庄）' : '（掉庄）'));
+    // 任一家分数为负 → 整场游戏结束
+    var bankrupt = S.players.filter(function (pl) { return pl.score < 0; });
+    if (bankrupt.length) {
+      S.matchOver = true;
+      MATCH.over = true;
+      log('游戏结束：' + bankrupt.map(function (pl) { return pl.name + ' ' + pl.score + ' 分'; }).join('、') + '（负分）');
+    }
     render();
     renderEnd(p, names[type], r, gain, kongGain);
   }
@@ -462,6 +494,7 @@
     S.phase = 'over';
     clearTimeout(timer);
     generation++;
+    S.nextDealer = S.dealer; // 荒庄连庄
     log('牌墙剩 7 墩，荒庄流局 · 庄家连庄');
     render();
     renderEnd(null, '荒庄', null, 0);
@@ -493,7 +526,9 @@
   function seatHTML(idx) {
     var p = S.players[idx];
     var active = idx === S.turn && S.phase === 'play';
-    var h = '<div class="seatname">' + p.name + (active ? ' <span class="dot">●</span>' : '') +
+    var h = '<div class="seatname">' + p.name +
+      ' <span class="pscore' + (p.score < 0 ? ' neg' : '') + '">' + p.score + '</span>' +
+      (active ? ' <span class="dot">●</span>' : '') +
       (p.ready ? ' <span class="ready">听 ' + L.tileText(p.wait) + '</span>' : '') + '</div>';
     if (handRevealed(idx)) {
       h += '<div class="hand">' + p.hand.map(function (t) {
@@ -513,7 +548,6 @@
       // 弃牌完整显示：一行放满后 flex-wrap 自动换成下一行
       h += '<div class="discards">' + p.discards.map(function (t) { return tileHTML(t, 'small'); }).join('') + '</div>';
     }
-    h += '<div class="score">' + (p.score >= 0 ? '+' : '') + p.score + ' 分</div>';
     return h;
   }
 
@@ -587,7 +621,6 @@
     html += '<button class="ghost" data-act="hint">提示出牌</button>';
     html += '<button class="' + (cheatMode ? 'primary' : 'ghost') + '" data-act="cheat">' +
       (cheatMode ? '关闭作弊' : '作弊模式') + '</button>';
-    html += '<button class="ghost" data-act="about">关于</button>';
     html += '<button class="ghost" data-act="stats">统计</button>';
     html += '<button class="ghost" data-act="settings">⚙ 设置</button>';
     $('actionbar').innerHTML = html;
@@ -606,7 +639,6 @@
         combo.map(L.tileText).join('') + '</button>';
     });
     html += '<button class="ghost" data-act="pass">过</button>';
-    html += '<button class="ghost" data-act="about">关于</button>';
     html += '<button class="ghost" data-act="stats">统计</button>';
     html += '<button class="ghost" data-act="settings">⚙ 设置</button>';
     $('actionbar').innerHTML = html;
@@ -615,17 +647,22 @@
 
   function renderEnd(p, name, r, gain, kongGain) {
     var html;
-    if (!p) html = '<div class="endmsg">荒庄流局 · 庄家连庄（杠分不计）</div>';
-    else {
+    if (S.matchOver) {
+      var bust = S.players.filter(function (pl) { return pl.score < 0; })
+        .map(function (pl) { return pl.name + ' ' + pl.score; }).join('、');
+      html = '<div class="endmsg">游戏结束 · ' + bust + ' 分为负</div>';
+    } else if (!p) {
+      html = '<div class="endmsg">荒庄流局 · 庄家连庄（杠分不计）</div>';
+    } else {
       var who = p === S.players[0] ? '你胡牌！' : p.name + ' 胡牌';
       html = '<div class="endmsg">' + who + ' · ' + name + ' · ' +
         (r ? r.fan + '番 +' + gain + '分' : '') +
         (kongGain ? '（含杠分 +' + kongGain + '）' : '') + '</div>';
     }
-    var totals = S.players.map(function (pl) { return (pl.score >= 0 ? '+' : '') + pl.score; });
+    var totals = S.players.map(function (pl) { return pl.score; });
     html += '<div class="claimtitle">总分 · 你 ' + totals[0] + ' / 下 ' + totals[1] + ' / 对 ' + totals[2] + ' / 上 ' + totals[3] + '</div>';
-    html += '<button class="primary" data-act="new">再来一局</button>';
-    html += '<button class="ghost" data-act="about">关于</button>';
+    html += '<button class="primary" data-act="' + (S.matchOver ? 'restart' : 'new') + '">' +
+      (S.matchOver ? '重新开局（各 ' + START_SCORE + ' 分）' : '再来一局') + '</button>';
     html += '<button class="ghost" data-act="stats">统计</button>';
     html += '<button class="ghost" data-act="settings">⚙ 设置</button>';
     $('actionbar').innerHTML = html;
@@ -693,7 +730,12 @@
         break;
       }
       case 'new':
+        startNextRound();
+        break;
+      case 'restart':
+        MATCH = freshMatch();
         newGame();
+        log('重新开局：四家各 ' + START_SCORE + ' 分');
         break;
       case 'cheat':
         cheatMode = !cheatMode;
@@ -734,6 +776,9 @@
     exposedBao: function () { return baoExposedCount(); },
     remainingBao: function () { return baoRemaining(); },
     newGame: function () { newGame(); },
+    nextRound: function () { startNextRound(); },
+    match: function () { return MATCH; },
+    win: function (idx, type, tile, from) { winGame(idx, type, tile, from); },
     act: function (d) { humanAction(d); },
     flush: function () {
       SND.flush(); // 先让等待音效的游戏回调入队
@@ -752,7 +797,7 @@
   window.addEventListener('orientationchange', function () { setTimeout(applyLayout, 250); });
   applyLayout();
 
-  $('btnNew').onclick = newGame;
+  $('btnNew').onclick = startNextRound;
   $('btnSound').onclick = function () {
     var on = !SND.isEnabled();
     SND.setEnabled(on);
@@ -780,6 +825,11 @@
       };
       box.appendChild(d);
     });
+    var rnd = document.createElement('div');
+    rnd.className = 'bgm-item';
+    rnd.innerHTML = '<div><div class="nm">🎲 随机一首</div><div class="sub">从 4 首里随机挑一首播放</div></div><div class="tag">▶ 播放</div>';
+    rnd.onclick = function () { BGM.playRandom(); renderBgmList(); syncBgmBtn(); };
+    box.appendChild(rnd);
     var off = document.createElement('div');
     off.className = 'bgm-item';
     off.innerHTML = '<div><div class="nm">✕ 关闭音乐</div><div class="sub">不播放背景音乐</div></div><div class="tag">' + (BGM.isOn() ? '' : '✓') + '</div>';
