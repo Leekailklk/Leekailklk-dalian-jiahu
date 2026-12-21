@@ -148,7 +148,7 @@
       }),
       dealer: dealer, turn: dealer, phase: 'play', bao: null, firstReady: null,
       lastDiscard: null, pending: null, hint: null, log: [], base: 1,
-      kongRecords: [], kongPool: 0,
+      kongRecords: [],
       nextDealer: dealer, matchOver: false // 庄家轮换：胡牌者连庄，他人胡牌则下一家坐庄
     };
     for (var p = 0; p < 4; p++) for (var k = 0; k < 13; k++) S.players[p].hand.push(S.wall.pop());
@@ -374,7 +374,7 @@
     if (p.ready) return;
     p.ready = true;
     p.wait = wait;
-    log(p.name + ' 报夹听 · 听 ' + L.tileText(wait));
+    log(p.name + ' 报夹听'); // 现实麻将不报听哪张，避免别人知道后不点炮
     sfx('ready'); // 「听」读第四声 tìng
     if (S.firstReady === null) {
       S.firstReady = idx;
@@ -429,15 +429,62 @@
     }
   }
 
-  /* 杠分按大连规则记账：明杠/补杠三家各给 1 倍底分，暗杠三家各给 2 倍底分；
-     杠分不即时收付，统一在有人胡牌时归胡牌者（荒庄不计）。 */
+  /* v2.6.0 杠分：每个杠固定 1 分，不参与加番。
+     胡牌者自己的杠（明/暗都算）→ 三家各多付 1 分；
+     付款方自己的暗杠 → 该家多付 1 分，明杠不多付。荒庄不计。 */
   function recordKong(idx, kind, tile) {
-    var multiple = (kind === 'concealed') ? 2 : 1;
-    var unit = multiple * S.base;
-    S.kongRecords.push({ idx: idx, kind: kind, tile: tile, unit: unit });
-    S.kongPool += unit * 3; // 三家各 unit
+    S.kongRecords.push({ idx: idx, kind: kind, tile: tile, unit: 1 });
     var kn = { concealed: '暗杠', added: '补杠', open: '明杠' }[kind];
-    log(S.players[idx].name + kn + ' ' + L.tileText(tile) + ' · 杠分记账 每家 ' + unit + ' 倍（胡牌者收）');
+    log(S.players[idx].name + kn + ' ' + L.tileText(tile) + ' · 每杠 1 分记账');
+  }
+
+  /* ---------- v2.6.0 计分 ----------
+     番即倍数：得分 = 2^(番-1) 分。基础 1 番（只能夹胡，夹胡即基础番）。
+     加番：自摸 +1；点炮 +1（只加给放炮者，其他两家比放炮者少一番）；
+           胡牌者是庄时三家各 +1（分数翻倍）；别人胡牌时庄家作为付款方再 +1；
+           付款方没开门 +1；冲宝 +2、摸宝 +1（其余宝牌胡不加番）。
+     杠分为固定分、不加番，按每个杠累加。自摸与点炮都是三家都付。 */
+  function pKongs(pl, idx) {
+    var total = 0, concealed = 0;
+    for (var i = 0; i < pl.melds.length; i++) {
+      var m = pl.melds[i];
+      if (m.type !== 'kong') continue;
+      total++;
+      if (m.from === idx) concealed++; // 暗杠的 from 是自己；明杠/补杠的 from 是别人
+    }
+    return { total: total, concealed: concealed };
+  }
+  function isClosed(pl, idx) {
+    // 没开门 = 没有吃/碰/明杠/补杠；暗杠不算开门
+    for (var i = 0; i < pl.melds.length; i++) {
+      var m = pl.melds[i];
+      if (m.type === 'kong' && m.from === idx) continue;
+      return false;
+    }
+    return true;
+  }
+  function settleList(idx, type, from) {
+    var wk = pKongs(S.players[idx], idx);
+    var selfDraw = (type === 'zimo' || type === 'mobao');
+    var dealerWin = (idx === S.dealer);
+    var shooter = (type === 'dianpao' && from !== null && from !== undefined) ? from : null;
+    var typeFan = type === 'chongbao' ? 2 : (type === 'mobao' ? 1 : 0);
+    var out = [];
+    for (var i = 0; i < 4; i++) {
+      if (i === idx) { out.push(null); continue; }
+      var pl = S.players[i], pk = pKongs(pl, i), closed = isClosed(pl, i);
+      var fan = 1 + typeFan;
+      if (selfDraw) fan++;
+      if (shooter !== null && i === shooter) fan++;
+      if (dealerWin) fan++;
+      if (!dealerWin && i === S.dealer) fan++;
+      if (closed) fan++;
+      var unit = Math.pow(2, fan - 1);
+      var kongExtra = wk.total + pk.concealed;
+      out.push({ idx: i, fan: fan, unit: unit, kongExtra: kongExtra,
+        pay: unit + kongExtra, closed: closed, concealed: pk.concealed });
+    }
+    return { list: out, winnerKongs: wk.total, selfDraw: selfDraw, shooter: shooter, typeFan: typeFan };
   }
 
   function winGame(idx, type, tile, from) {
@@ -447,36 +494,24 @@
     sfx('win');
     sfx('victory'); // 胡牌语音后接 3 秒欢快庆祝音效（同一串行队列，不叠音）
     var p = S.players[idx];
-    var r = L.calcWin(type, S.base);
     var names = { jian: '夹胡', dianpao: '点炮胡', zimo: '自摸', chongbao: '冲宝胡', mobao: '摸宝胡' };
-    var gain, msg;
-    if (type === 'zimo') {
-      gain = r.unit * 3;
-      for (var i = 0; i < 4; i++) if (i !== idx) S.players[i].score -= r.unit;
-      msg = '自摸 ' + L.tileText(tile);
-    } else {
-      var loser = (from === null || from === undefined) ? S.lastDiscard.from : from;
-      gain = r.unit * 2;
-      if (loser !== null && loser !== undefined) S.players[loser].score -= gain;
-      msg = names[type] + ' ' + L.tileText(tile) +
-        ((loser !== null && loser !== undefined) ? '（' + S.players[loser].name + '放炮）' : '');
-    }
+    var st = settleList(idx, type, from);
+    var msg = (type === 'zimo' ? '自摸 ' : names[type] + ' ') + L.tileText(tile) +
+      (st.shooter !== null ? '（' + S.players[st.shooter].name + '放炮）' : '');
+    var gain = 0;
+    st.list.forEach(function (x) {
+      if (!x) return;
+      S.players[x.idx].score -= x.pay;
+      gain += x.pay;
+    });
     p.score += gain;
-    log(p.name + ' ' + msg + ' · ' + r.fan + '番 +' + gain + '分');
-    // 杠分结算：大连规则——三家各付、只有胡牌者通收；荒庄不计（finishDraw 不调用此处）
-    // 每笔杠的 unit = 明/补杠 1 倍、暗杠 2 倍 × 底分；三个非胡家各付全部 unit 之和
-    var totalUnit = 0;
-    for (var ki = 0; ki < S.kongRecords.length; ki++) totalUnit += S.kongRecords[ki].unit;
-    var kongGain = 0;
-    if (totalUnit) {
-      for (var kp = 0; kp < 4; kp++) {
-        if (kp === idx) continue;
-        S.players[kp].score -= totalUnit;
-      }
-      kongGain = totalUnit * 3;
-      p.score += kongGain;
-      log('杠分结算：' + p.name + ' 通收杠分 +' + kongGain + ' 分（其余三家各付 ' + totalUnit + '）');
-    }
+    log(p.name + ' ' + msg + ' · 共 +' + gain + ' 分');
+    st.list.forEach(function (x) {
+      if (!x) return;
+      log('  ' + NAMES[x.idx] + '：' + x.fan + '番 ' + x.unit + '分' +
+        (x.kongExtra ? ' + 杠分 ' + x.kongExtra + '分' : '') + ' = 扣 ' + x.pay + '分' +
+        (x.closed ? '（没开门）' : ''));
+    });
     // 轮流坐庄：胡牌者连庄，别人胡牌则庄家下移一家
     S.nextDealer = (idx === S.dealer) ? S.dealer : (S.dealer + 1) % 4;
     log('庄家下一局：' + NAMES[S.nextDealer] + (S.nextDealer === S.dealer ? '（连庄）' : '（掉庄）'));
@@ -488,7 +523,7 @@
       log('游戏结束：' + bankrupt.map(function (pl) { return pl.name + ' ' + pl.score + ' 分'; }).join('、') + '（负分）');
     }
     render();
-    renderEnd(p, names[type], r, gain, kongGain);
+    renderEnd(p, names[type], null, gain, st);
   }
 
   function finishDraw() {
@@ -530,7 +565,7 @@
     var h = '<div class="seatname">' + p.name +
       ' <span class="pscore' + (p.score < 0 ? ' neg' : '') + '">' + p.score + '</span>' +
       (active ? ' <span class="dot">●</span>' : '') +
-      (p.ready ? ' <span class="ready">听 ' + L.tileText(p.wait) + '</span>' : '') + '</div>';
+      (p.ready ? ' <span class="ready">听</span>' : '') + '</div>';
     if (handRevealed(idx)) {
       h += '<div class="hand">' + p.hand.map(function (t) {
         var cls = (idx === 0 ? 'mine' : 'revealed') + (idx === 0 && t === p.lastDrawn ? ' drawn' : '') +
@@ -570,7 +605,6 @@
       '<div class="wallinfo">牌墙 <b>' + wallDun + '</b> 墩</div>' +
       '<div class="baobox"><span>宝牌' + (S.bao ? ' · 剩 ' + baoRemaining() + ' 张' : '') + '</span>' +
       (S.bao ? tileHTML(S.bao.tile, 'bao') : '<span style="font-size:11px">未定宝</span>') + '</div>' +
-      (S.kongRecords.length ? '<div class="konginfo">杠分池 ' + S.kongPool + ' 分（胡牌者收）</div>' : '') +
       '<div class="turninfo">' + (S.phase === 'play' ? '轮到 ' + S.players[S.turn].name : '本局结束') + '</div>' +
       '<div class="waitinfo">' + (p0.ready ? '你听 ' + L.tileText(p0.wait) : '') + '</div>' +
       peekBottom;
@@ -647,7 +681,7 @@
     bindActions();
   }
 
-  function renderEnd(p, name, r, gain, kongGain) {
+  function renderEnd(p, name, r, gain, settle) {
     var html;
     if (S.matchOver) {
       var bust = S.players.filter(function (pl) { return pl.score < 0; })
@@ -657,9 +691,11 @@
       html = '<div class="endmsg">荒庄流局 · 庄家连庄（杠分不计）</div>';
     } else {
       var who = p === S.players[0] ? '你胡牌！' : p.name + ' 胡牌';
-      html = '<div class="endmsg">' + who + ' · ' + name + ' · ' +
-        (r ? r.fan + '番 +' + gain + '分' : '') +
-        (kongGain ? '（含杠分 +' + kongGain + '）' : '') + '</div>';
+      var detail = settle ? settle.list.filter(Boolean).map(function (x) {
+        return NAMES[x.idx] + ' ' + x.fan + '番 ' + x.pay + '分';
+      }).join(' / ') : '';
+      html = '<div class="endmsg">' + who + ' · ' + name + ' · +' + gain + ' 分' +
+        (detail ? '（' + detail + '）' : '') + '</div>';
     }
     var totals = S.players.map(function (pl) { return pl.score; });
     html += '<div class="claimtitle">总分 · 你 ' + totals[0] + ' / 下 ' + totals[1] + ' / 对 ' + totals[2] + ' / 上 ' + totals[3] + '</div>';
@@ -781,6 +817,7 @@
     nextRound: function () { startNextRound(); },
     match: function () { return MATCH; },
     win: function (idx, type, tile, from) { winGame(idx, type, tile, from); },
+    settle: function (idx, type, from) { return settleList(idx, type, from); },
     act: function (d) { humanAction(d); },
     flush: function () {
       SND.flush(); // 先让等待音效的游戏回调入队
