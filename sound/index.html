@@ -110,10 +110,13 @@ body.landscape .settings-menu button{font-size:1.9vmin;padding:.8vmin 1.6vmin;ma
 .wallpeek.peek-tail{border:1px solid rgba(150,190,255,.45)}
 .wallpeek.peek-tail .wp-label{color:#a9c8ff}
 .waitinfo{font-size:clamp(10px,2.5vmin,20px);min-height:1.2em}
-.actionbar{display:flex;flex-wrap:wrap;gap:clamp(5px,1.1vmin,14px);justify-content:center;align-items:center;min-height:clamp(38px,8.5vmin,74px);flex:none}
+.actionbar{display:flex;flex-wrap:wrap;gap:clamp(11px,2.4vmin,28px);justify-content:center;align-items:center;min-height:clamp(38px,8.5vmin,74px);flex:none}
 .actionbar button{font-size:clamp(12px,2.9vmin,24px);padding:clamp(7px,1.6vmin,16px) clamp(12px,2.7vmin,26px);border-radius:8px;border:1px solid #4b9b7d;background:#12694e;color:#fff;font-weight:600}
 .actionbar button.primary{background:var(--gold);color:#3a2a00;border-color:#d9a52a}
 .actionbar button.ghost{background:transparent;color:var(--muted);border-color:#3b6e5b}
+/* 「过」按钮放到最右侧并加大左侧留白，避免吃/碰/胡时误触 */
+.actionbar button.pass-sep{margin-left:clamp(16px,4vmin,52px);border-color:#8a6f4a}
+body.landscape .actionbar button.pass-sep{margin-left:5vmin}
 .endmsg{width:100%;text-align:center;font-weight:700;color:var(--gold);font-size:clamp(13px,3.1vmin,25px)}
 .claimtitle{width:100%;text-align:center;font-size:clamp(11px,2.7vmin,21px);color:var(--muted)}
 .logwrap{height:clamp(44px,9vmin,80px);overflow-y:auto;overflow-x:hidden;flex:none;font-size:clamp(10px,2.5vmin,20px);color:var(--muted);line-height:1.55;-webkit-overflow-scrolling:touch}
@@ -190,7 +193,7 @@ body.landscape .center{gap:.9vmin;padding:.8vmin;width:100%;height:100%;justify-
 body.landscape .wallinfo{font-size:2.8vmin}.wallinfo b{font-size:3.5vmin}
 body.landscape .wallpeek .wp-label{font-size:1.7vmin}body.landscape .wallpeek .tile.peek{font-size:1.7vmin;width:1.3em;height:1.75em}
 body.landscape .baobox,body.landscape .turninfo,body.landscape .waitinfo,body.landscape .konginfo{font-size:2.3vmin}
-body.landscape .actionbar{min-height:5.6vmin;gap:.8vmin}
+body.landscape .actionbar{min-height:5.6vmin;gap:2.6vmin}
 body.landscape .actionbar button{font-size:1.9vmin;padding:.6vmin 1.6vmin}
 body.landscape .logwrap{height:8.5vmin;font-size:1.8vmin}
 body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
@@ -284,7 +287,7 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
 <h3>作者</h3>
     <p><b>李开</b>　抖音：<b>Xiaokai27629</b><br><span style="color:#bcd7c9;font-size:.85em">使用 WorkBuddy 生成</span></p>
     <h3>有声版说明</h3>
-    <p style="color:#bcd7c9;font-size:12px;line-height:1.7">本版本全部发音为<b style="color:var(--gold2)">本地音频文件</b>，随游戏一起安装在设备上，<b style="color:var(--gold2)">不依赖网络语音</b>。打牌报真实牌名，吃、碰、听、胡各有汉语发音；声音按先后顺序完整播放，游戏会自动等声音播完再进行下一步，不会叠音。「⚙ 设置」里的「🔊 音效」可随时开关。<br>原「大连夹胡」无声版继续保留、不再更新；本版为独立的新应用与新网址，可同时安装使用。</p>
+    <p style="color:#bcd7c9;font-size:12px;line-height:1.7">本版本全部发音为<b style="color:var(--gold2)">本地音频文件</b>，随游戏一起安装在设备上，<b style="color:var(--gold2)">不依赖网络语音</b>。打牌报真实牌名，吃、碰、杠、听、胡各有汉语发音；声音按先后顺序完整播放，游戏会自动等声音播完再进行下一步，不会叠音。「⚙ 设置」里的「🔊 音效」可随时开关。<br>原「大连夹胡」无声版继续保留、不再更新；本版为独立的新应用与新网址，可同时安装使用。</p>
     </div>
     <div class="about-pane" data-pane="changelog">
 <h3>更新日志（升级记录）</h3>
@@ -318,10 +321,11 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
       <div class="cl-item"><span class="cl-date">2026-12-14 21:55</span><div><b>界面精简 + 背景音乐更换</b>：顶栏所有按钮（音效/音乐/作弊/规则/关于/统计/横竖屏/新一局）收进「⚙ 设置」下拉菜单，主界面只留设置入口；底部「规则」按钮取消，规则并入「关于」弹窗。关于弹窗改为四个标签页：规则 / 关于作者 / 更新日志 / 版本介绍说明。背景音乐换成 4 首现成游戏音乐：<b>垂樱朦胧月夜 / 妖精音乐会 / 活力满满 / 暑假冒险</b>（免费可商用、专业制作，本地离线内置）。</div></div>
       <div class="cl-item"><span class="cl-date">2026-12-14 22:20</span><div><b>背景音乐改为每次打开随机播放</b>：有声版每次打开 App 都从 4 首游戏音乐里随机选一首自动播放，不再记住上次选曲；音量记忆保留。若系统拦截自动播放，会在首次点击屏幕时自动开始。</div></div>
       <div class="cl-item"><span class="cl-date">2026-12-20 11:37</span><div><b>v2.5.0 计分/坐庄与界面音效升级</b>：①四家开局各 <b>200 分</b>，分数显示在名称后，累计计分，任一家负分即整场结束；②<b>轮流坐庄</b>——胡牌者连庄，别人胡牌掉庄给下一家，荒庄连庄；③自家牌放大、对家牌缩小，自家明显大于对家；④移除主界面「关于」按钮，统一从「⚙ 设置 → 关于」进入；⑤背景音乐开局默认关闭，可在设置里选曲或「🎲 随机一首」；⑥报听音效改为「听（第四声）牌了」，胡牌后追加 3 秒欢快庆祝音效。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-21 21:02</span><div><b>v2.5.1 操作防误触与音效补齐</b>：①底部按钮间距整体加大，「过」移到<b>最右侧</b>并加金色描边与额外留白，吃/碰/胡时不会再误触「过」；②暗杠、补杠、明杠按下均可听到「<b>杠</b>」的报牌音效（本地 MP3，与吃碰同一串行队列）；③修复「设置 → 关于」等子窗口的「<b>知道了</b>」按钮：按下即关闭弹窗回到主屏幕（原先两个按钮 id 重复，只有隐藏页那个被绑定）。</div></div>
     </div>
 
     <p style="color:#bcd7c9;font-size:.82em;line-height:1.6">提示：APK 仅适用于安卓手机/平板；iPhone/iPad 请用上方网页版的「添加到主屏幕」。两个版本可以同时安装，互不覆盖。</p>
-    <button id="btnCloseAbout">知道了</button>
+    <button class="btnCloseAbout" type="button">知道了</button>
     </div>
     <div class="about-pane" data-pane="versions">
 <h3>全部版本入口与安装方法（四个链接）</h3>
@@ -368,7 +372,7 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
     </div>
     
     </div>
-    <button id="btnCloseAbout">知道了</button>
+    <button class="btnCloseAbout" type="button">知道了</button>
   </div>
 </div>
 

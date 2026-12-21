@@ -9,6 +9,7 @@
   var EVENT_SRC = {
     chow: 'events/chow.mp3',
     pong: 'events/pong.mp3',
+    kong: 'events/kong.mp3',    // 暗杠/补杠/明杠统称「杠」
     ready: 'events/ready.mp3',      // 「听」读第四声（同音字「梃」tìng）
     'ready-standard': 'events/ready-standard.mp3',
     win: 'events/win.mp3',

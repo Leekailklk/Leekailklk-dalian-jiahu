@@ -349,6 +349,7 @@
       recordKong(idx, 'concealed', tile);
     }
     p.hand = L.sortTiles(p.hand);
+    sfx('kong'); // 暗杠/补杠/明杠：按钮按下即报「杠」，与吃碰一样走串行队列
     S.pending = null;
     checkBaoExhaust(); // 杠亮出的牌也算公开
     if (S.phase !== 'play') return;
@@ -638,9 +639,10 @@
       html += '<button data-act="claim-chow" data-chow="' + i + '">吃 ' +
         combo.map(L.tileText).join('') + '</button>';
     });
-    html += '<button class="ghost" data-act="pass">过</button>';
     html += '<button class="ghost" data-act="stats">统计</button>';
     html += '<button class="ghost" data-act="settings">⚙ 设置</button>';
+    // 「过」固定在最右且带额外留白，远离吃/碰/胡，避免误触
+    html += '<button class="ghost pass-sep" data-act="pass">过</button>';
     $('actionbar').innerHTML = html;
     bindActions();
   }
@@ -923,9 +925,15 @@
 
   $('btnRules').onclick = function () { openAbout('rules'); };
   $('btnAbout').onclick = function () { openAbout(); };
-  $('btnCloseAbout').onclick = function () { $('aboutModal').classList.remove('show'); };
+  // 「知道了」：关闭关于弹窗并收起设置菜单，直接回到主屏幕（两个标签页各有一个按钮）
+  function closeAbout() {
+    $('aboutModal').classList.remove('show');
+    closeSettings();
+  }
+  var closeAboutBtns = document.querySelectorAll('#aboutModal .btnCloseAbout');
+  for (var ci = 0; ci < closeAboutBtns.length; ci++) closeAboutBtns[ci].onclick = closeAbout;
   $('aboutModal').onclick = function (e) {
-    if (e.target === $('aboutModal')) $('aboutModal').classList.remove('show');
+    if (e.target === $('aboutModal')) closeAbout();
   };
   $('btnLayout').onclick = function () { toggleLayout(); };
   if ('serviceWorker' in navigator) {
