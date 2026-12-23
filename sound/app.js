@@ -189,8 +189,8 @@
     var p = S.players[idx];
     if (S.bao && p.ready && p.lastDrawn === S.bao.tile) { winGame(idx, 'mobao', p.lastDrawn, null); return; }
     if (p.ready) {
-      if (L.validWin(p.hand, p.melds, p.lastDrawn)) { winGame(idx, 'zimo', p.lastDrawn, null); return; }
-      doDiscard(idx, L.aiDiscard(p.hand, p.melds).tile);
+      if (L.validWin(p.hand, p.melds, p.lastDrawn, idx)) { winGame(idx, 'zimo', p.lastDrawn, null); return; }
+      doDiscard(idx, L.aiDiscard(p.hand, p.melds, idx).tile);
       return;
     }
     render();
@@ -201,14 +201,14 @@
   function aiTurn(idx) {
     if (S.phase !== 'play' || S.turn !== idx) return;
     var p = S.players[idx];
-    if (L.validWin(p.hand, p.melds, p.lastDrawn)) { winGame(idx, 'zimo', p.lastDrawn, null); return; }
+    if (L.validWin(p.hand, p.melds, p.lastDrawn, idx)) { winGame(idx, 'zimo', p.lastDrawn, null); return; }
     // AI 摸牌后：先暗杠，再补杠（概率性，避免每把都杠影响练习节奏）
     var con = L.concealedKongOptions(p.hand, p.melds);
     if (con.length && Math.random() < 0.7) { doKong(idx, con[0], 'concealed'); return; }
     var add = L.addedKongOptions(p.hand, p.melds);
     if (add.length && Math.random() < 0.7) { doKong(idx, add[0], 'added'); return; }
-    var choice = L.aiDiscard(p.hand, p.melds);
-    if (choice.ready && p.melds.length > 0) {
+    var choice = L.aiDiscard(p.hand, p.melds, idx);
+    if (choice.ready && L.hasOpenMeld(p.melds, idx)) {
       declareReady(idx, choice.wait);
       if (S.phase !== 'play') return;
     }
@@ -241,7 +241,7 @@
         if (p.wait === tile) claims.push({ idx: idx, win: true, kong: false, pong: false, chows: [] });
         return;
       }
-      var win = L.validWin(p.hand.concat([tile]), p.melds, tile);
+      var win = L.validWin(p.hand.concat([tile]), p.melds, tile, idx);
       var kong = L.canOpenKong(p.hand, tile, p.melds);
       var pong = L.canPong(p.hand, tile, p.melds);
       var chows = idx === (from + 1) % 4 ? L.chowOptions(p.hand, tile, p.melds) : [];
@@ -299,8 +299,8 @@
       renderHumanActions();
     } else {
       later(function () {
-        var choice = L.aiDiscard(p.hand, p.melds);
-        if (choice.ready && p.melds.length > 0) {
+        var choice = L.aiDiscard(p.hand, p.melds, idx);
+        if (choice.ready && L.hasOpenMeld(p.melds, idx)) {
           declareReady(idx, choice.wait);
           if (S.phase !== 'play') return;
         }
@@ -344,8 +344,8 @@
         ix = p.hand.indexOf(tile);
         if (ix >= 0) p.hand.splice(ix, 1);
       }
-      p.melds.push({ type: 'kong', tiles: [tile, tile, tile, tile], from: idx });
-      log(p.name + ' 暗杠 ' + L.tileText(tile));
+      p.melds.push({ type: 'kong', tiles: [tile, tile, tile, tile], from: idx, concealed: true });
+      log(p.name + ' 暗杠 ' + L.tileText(tile) + '（暗杠不算开门）');
       recordKong(idx, 'concealed', tile);
     }
     p.hand = L.sortTiles(p.hand);
@@ -358,7 +358,7 @@
       p.lastDrawn = null;
       render();
       if (idx === 0) renderHumanActions();
-      else later(function () { doDiscard(idx, L.aiDiscard(p.hand, p.melds).tile); }, 320);
+      else later(function () { doDiscard(idx, L.aiDiscard(p.hand, p.melds, idx).tile); }, 320);
       return;
     }
     var d = S.wall.pop();
@@ -455,13 +455,8 @@
     return { total: total, concealed: concealed };
   }
   function isClosed(pl, idx) {
-    // 没开门 = 没有吃/碰/明杠/补杠；暗杠不算开门
-    for (var i = 0; i < pl.melds.length; i++) {
-      var m = pl.melds[i];
-      if (m.type === 'kong' && m.from === idx) continue;
-      return false;
-    }
-    return true;
+    // 没开门 = 没有吃/碰/明杠/补杠；暗杠不算开门（与胡牌判定同一口径）
+    return !L.hasOpenMeld(pl.melds, idx);
   }
   function settleList(idx, type, from) {
     var wk = pKongs(S.players[idx], idx);
@@ -628,19 +623,19 @@
 
   function renderHumanActions() {
     var p = S.players[0], html = '';
-    if (L.validWin(p.hand, p.melds, p.lastDrawn)) html += '<button class="primary" data-act="zimo">胡 · 自摸</button>';
+    if (L.validWin(p.hand, p.melds, p.lastDrawn, 0)) html += '<button class="primary" data-act="zimo">胡 · 自摸</button>';
     var readyChoice = null;
-    if (!p.ready && p.melds.length > 0) {
+    if (!p.ready && L.hasOpenMeld(p.melds, 0)) {
       var uniq = L.unique(p.hand);
       for (var u = 0; u < uniq.length; u++) {
         var tt = uniq[u], ix = p.hand.indexOf(tt);
         var rest = p.hand.slice(); rest.splice(ix, 1);
-        var ww = L.getWaits(rest, p.melds);
+        var ww = L.getWaits(rest, p.melds, 0);
         if (ww.length === 1) { readyChoice = { tile: tt, wait: ww[0] }; break; }
       }
     }
     if (readyChoice) html += '<button data-act="ready" data-t="' + readyChoice.tile + '">报夹听 · 听 ' + L.tileText(readyChoice.wait) + '（打 ' + L.tileText(readyChoice.tile) + '）</button>';
-    if (!S.bao && p.melds.length > 0 && !p.ready) {
+    if (!S.bao && L.hasOpenMeld(p.melds, 0) && !p.ready) {
       // 首听定宝，未听前无法定宝
     }
     if (!p.ready) {
@@ -657,7 +652,7 @@
     html += '<button class="' + (cheatMode ? 'primary' : 'ghost') + '" data-act="cheat">' +
       (cheatMode ? '关闭作弊' : '作弊模式') + '</button>';
     html += '<button class="ghost" data-act="stats">统计</button>';
-    html += '<button class="ghost" data-act="settings">⚙ 设置</button>';
+    html += '<button class="ghost util-sep" data-act="settings">⚙ 设置</button>';
     $('actionbar').innerHTML = html;
     bindActions();
   }
@@ -674,7 +669,7 @@
         combo.map(L.tileText).join('') + '</button>';
     });
     html += '<button class="ghost" data-act="stats">统计</button>';
-    html += '<button class="ghost" data-act="settings">⚙ 设置</button>';
+    html += '<button class="ghost util-sep" data-act="settings">⚙ 设置</button>';
     // 「过」固定在最右且带额外留白，远离吃/碰/胡，避免误触
     html += '<button class="ghost pass-sep" data-act="pass">过</button>';
     $('actionbar').innerHTML = html;
@@ -702,7 +697,7 @@
     html += '<button class="primary" data-act="' + (S.matchOver ? 'restart' : 'new') + '">' +
       (S.matchOver ? '重新开局（各 ' + START_SCORE + ' 分）' : '再来一局') + '</button>';
     html += '<button class="ghost" data-act="stats">统计</button>';
-    html += '<button class="ghost" data-act="settings">⚙ 设置</button>';
+    html += '<button class="ghost util-sep" data-act="settings">⚙ 设置</button>';
     $('actionbar').innerHTML = html;
     bindActions();
   }
@@ -725,7 +720,7 @@
         if (S.phase !== 'play' || p.ready) return;
         var ix = p.hand.indexOf(d.t);
         if (ix < 0) return;
-        declareReady(0, d.wait || L.getWaits(p.hand.slice(0, ix).concat(p.hand.slice(ix + 1)), p.melds)[0]);
+        declareReady(0, d.wait || L.getWaits(p.hand.slice(0, ix).concat(p.hand.slice(ix + 1)), p.melds, 0)[0]);
         if (S.phase !== 'play') return;
         doDiscard(0, d.t);
         break;
@@ -735,7 +730,7 @@
         doKong(0, d.t, d.kind || 'concealed');
         break;
       case 'hint': {
-        var c = L.aiDiscard(p.hand, p.melds);
+        var c = L.aiDiscard(p.hand, p.melds, 0);
         S.hint = [c.tile];
         log('提示：可考虑打出 ' + L.tileText(c.tile));
         render();

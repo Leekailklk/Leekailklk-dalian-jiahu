@@ -1,4 +1,4 @@
-var CACHE = 'dalian-mahjong-sound-v9';
+var CACHE = 'dalian-mahjong-sound-v11';
 var ASSETS = ['./', './index.html', './logic.js', './sound.js', './bgm.js', './app.js', './stats.js', './manifest.json', './icon.svg',
   './bgm/bgm-hazy-moon.mp3','./bgm/bgm-fairy-concert.mp3','./bgm/bgm-full-energy.mp3','./bgm/bgm-summer-adventure.mp3',
   './audio/tiles/wan-1.mp3','./audio/tiles/wan-2.mp3','./audio/tiles/wan-3.mp3','./audio/tiles/wan-4.mp3','./audio/tiles/wan-5.mp3','./audio/tiles/wan-6.mp3','./audio/tiles/wan-7.mp3','./audio/tiles/wan-8.mp3','./audio/tiles/wan-9.mp3',

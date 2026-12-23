@@ -46,6 +46,18 @@
   }
   function unique(arr) { return Array.from(new Set(arr)); }
 
+  /* 暗杠识别：暗杠不算开门。
+     app.js 建暗杠副露时会带 concealed:true；老数据/测试里用 from === 自己座位号 表示。 */
+  function isConcealedKong(m, idx) {
+    if (!m || m.type !== 'kong') return false;
+    if (m.concealed === true) return true;
+    return idx !== undefined && idx !== null && m.from === idx;
+  }
+  /* 是否开门：有吃 / 碰 / 明杠 / 补杠即开门；只有暗杠仍算门清 */
+  function hasOpenMeld(melds, idx) {
+    return (melds || []).some(function (m) { return !isConcealedKong(m, idx); });
+  }
+
   /* 把牌计数拆成 groupCount 个面子（顺子或刻子），返回所有可能组合 */
   function findDecompositions(c, groupCount) {
     var results = [];
@@ -55,8 +67,8 @@
     if (groupCount <= 0) return results;
     var first = keys[0];
 
-    /* 刻子：中发白只能做将，不能成刻 */
-    if (c[first] >= 3 && !ZHONGBAI[first]) {
+    /* 刻子：中、发、白也可以成刻（v2.7.0 起放开，此前只能做将） */
+    if (c[first] >= 3) {
       c[first] -= 3;
       var pongs = findDecompositions(c, groupCount - 1);
       for (var p = 0; p < pongs.length; p++) {
@@ -103,9 +115,10 @@
 
   /* 大连夹胡胜利判定：
      hand 含最后一张进张，melds 为已亮出的面子。
-     必须同时满足：开门、三色全、幺九或字牌、有顺子、有刻子（中发白做将可免）、
+     必须同时满足：开门（吃/碰/明杠/补杠，暗杠不算开门）、三色全、幺九或字牌、
+     有顺子、有刻子（中发白做将可免）、
      赢张必须以坎张/边张（单张听）完成暗手里的一个顺子，排除两面张、单钓与手把一。 */
-  function validWin(hand, melds, winTile) {
+  function validWin(hand, melds, winTile, idx) {
     melds = melds || [];
     var c = counts(hand);
     var need = 4 - melds.length;
@@ -121,7 +134,7 @@
     });
     var hasHonor = allTiles.some(function (t) { return t[1] === 'z'; });
     if (!hasYaojiu && !hasHonor) return false;
-    if (melds.length === 0) return false; // 不许门清
+    if (!hasOpenMeld(melds, idx)) return false; // 不许门清；暗杠不算开门
 
     var fixed = melds.map(function (m) {
       return {
@@ -154,12 +167,12 @@
   }
 
   /* 返回 13 张暗手的所有可胡牌张（单张听判定用） */
-  function getWaits(hand, melds) {
+  function getWaits(hand, melds, idx) {
     var c = counts(hand), out = [];
-    for (var idx = 0; idx < ALL_TYPES.length; idx++) {
-      var t = ALL_TYPES[idx];
+    for (var k = 0; k < ALL_TYPES.length; k++) {
+      var t = ALL_TYPES[k];
       if ((c[t] || 0) >= 4) continue;
-      if (validWin(hand.concat([t]), melds, t)) out.push(t);
+      if (validWin(hand.concat([t]), melds, t, idx)) out.push(t);
     }
     return out;
   }
@@ -183,17 +196,17 @@
   }
 
   function canPong(hand, tile, melds) {
-    return !ZHONGBAI[tile] && (counts(hand)[tile] || 0) >= 2 && (!melds || melds.length < 3);
+    return (counts(hand)[tile] || 0) >= 2 && (!melds || melds.length < 3);
   }
 
-  /* 杠的分工：
-     暗杠 concealed：自己摸牌后手里有 4 张相同（中发白不可成刻，自然也不杠）
+  /* 杠的分工（v2.7.0 起中、发、白同样可成刻/杠）：
+     暗杠 concealed：自己摸牌后手里有 4 张相同
      补杠 added：自己已碰出 3 张，手里又摸到同款第 4 张，把碰升级成杠
-     明杠 open：别人打出一张，自己手里有 3 张相同，直接杠（中发白不可） */
+     明杠 open：别人打出一张，自己手里有 3 张相同，直接杠 */
   function concealedKongOptions(hand, melds) {
     if (!melds || melds.length >= 3) return [];
     var c = counts(hand), out = [];
-    Object.keys(c).forEach(function (t) { if (c[t] >= 4 && !ZHONGBAI[t]) out.push(t); });
+    Object.keys(c).forEach(function (t) { if (c[t] >= 4) out.push(t); });
     return out;
   }
   function addedKongOptions(hand, melds) {
@@ -208,17 +221,17 @@
     return out;
   }
   function canOpenKong(hand, tile, melds) {
-    return !ZHONGBAI[tile] && (counts(hand)[tile] || 0) >= 3 && (!melds || melds.length < 3);
+    return (counts(hand)[tile] || 0) >= 3 && (!melds || melds.length < 3);
   }
 
   /* AI 出牌：优先打出能立刻听夹张的牌；否则按搭子价值评分打低分牌 */
-  function aiDiscard(hand, melds) {
+  function aiDiscard(hand, melds, idx) {
     var uniq = unique(hand);
-    if (melds.length > 0) {
+    if (hasOpenMeld(melds, idx)) {
       for (var i = 0; i < uniq.length; i++) {
-        var t = uniq[i], idx = hand.indexOf(t);
-        var rest = hand.slice(); rest.splice(idx, 1);
-        var w = getWaits(rest, melds);
+        var t = uniq[i], ix = hand.indexOf(t);
+        var rest = hand.slice(); rest.splice(ix, 1);
+        var w = getWaits(rest, melds, idx);
         if (w.length === 1) return { tile: t, ready: true, wait: w[0] };
       }
     }
@@ -226,7 +239,8 @@
     for (var j = 0; j < uniq.length; j++) {
       var tile = uniq[j], suit = tile[1], num = parseInt(tile[0], 10), score = 0;
       if (suit === 'z') {
-        score = (num >= 5 ? 5 : 0) + (c[tile] || 0) * 4;
+        // 中发白现已可成刻/杠，不再额外惩罚（旧版 num>=5 会优先被打出）
+        score = (c[tile] || 0) * 4;
       } else {
         score = (c[tile] || 0) * 3;
         if (num > 1 && c[(num - 1) + suit]) score += 2;
@@ -256,6 +270,7 @@
     SUITS: SUITS, HONORS: HONORS, ALL_TYPES: ALL_TYPES, ZHONGBAI: ZHONGBAI,
     sortKey: sortKey, sortTiles: sortTiles, tileText: tileText, buildWall: buildWall,
     shuffle: shuffle, counts: counts, unique: unique,
+    isConcealedKong: isConcealedKong, hasOpenMeld: hasOpenMeld,
     findDecompositions: findDecompositions, validWin: validWin, getWaits: getWaits,
     chowOptions: chowOptions, canPong: canPong,
     concealedKongOptions: concealedKongOptions, addedKongOptions: addedKongOptions,

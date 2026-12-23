@@ -24,7 +24,7 @@ body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSys
 .topbar button#btnCheat.active{background:var(--gold);color:#3a2a00;border-color:var(--gold);font-weight:800}
 
 /* ===== 设置菜单：由底部操作栏的「设置」按钮唤出，向上弹层（兼容安卓9 旧 WebView）===== */
-.settings-menu{display:none;position:fixed;left:12px;bottom:80px;min-width:150px;
+.settings-menu{display:none;position:fixed;left:12px;bottom:88px;bottom:11vmin;bottom:clamp(88px,11vmin,112px);min-width:150px;
   background:#102b1f;border:1px solid var(--line);border-radius:10px;padding:6px;
   box-shadow:0 6px 22px rgba(0,0,0,.5);flex-direction:column;gap:4px;z-index:30}
 .settings-menu.open{display:flex}
@@ -110,12 +110,17 @@ body.landscape .settings-menu button{font-size:1.9vmin;padding:.8vmin 1.6vmin;ma
 .wallpeek.peek-tail{border:1px solid rgba(150,190,255,.45)}
 .wallpeek.peek-tail .wp-label{color:#a9c8ff}
 .waitinfo{font-size:clamp(10px,2.5vmin,20px);min-height:1.2em}
-.actionbar{display:flex;flex-wrap:wrap;gap:clamp(11px,2.4vmin,28px);justify-content:center;align-items:center;min-height:clamp(38px,8.5vmin,74px);flex:none}
-.actionbar button{font-size:clamp(12px,2.9vmin,24px);padding:clamp(7px,1.6vmin,16px) clamp(12px,2.7vmin,26px);border-radius:8px;border:1px solid #4b9b7d;background:#12694e;color:#fff;font-weight:600}
+.actionbar{display:flex;flex-wrap:wrap;gap:11px;gap:2.4vmin;gap:clamp(11px,2.4vmin,28px);justify-content:center;align-items:center;min-height:42px;min-height:9.2vmin;min-height:clamp(42px,9.2vmin,80px);flex:none}
+/* v2.7.0：按钮整体放大一档，间距 gap 保持不变（防误触），安卓9 用 px→vmin→clamp 逐级兜底 */
+.actionbar button{font-size:14px;font-size:3.25vmin;font-size:clamp(14px,3.25vmin,27px);padding:8px 15px;padding:1.85vmin 3.1vmin;padding:clamp(8px,1.85vmin,19px) clamp(15px,3.1vmin,30px);border-radius:9px;border:1px solid #4b9b7d;background:#12694e;color:#fff;font-weight:600}
 .actionbar button.primary{background:var(--gold);color:#3a2a00;border-color:#d9a52a}
 .actionbar button.ghost{background:transparent;color:var(--muted);border-color:#3b6e5b}
+/* 「⚙ 设置」按钮与「吃/碰/杠/胡」操作按钮拉开距离，避免误触到设置
+   （离线构建的「统计」按钮被隐藏，留白必须落在设置按钮本身） */
+.actionbar button.util-sep{margin-left:26px;margin-left:6vmin;margin-left:clamp(26px,6vmin,72px)}
+body.landscape .actionbar button.util-sep{margin-left:7vmin}
 /* 「过」按钮放到最右侧并加大左侧留白，避免吃/碰/胡时误触 */
-.actionbar button.pass-sep{margin-left:clamp(16px,4vmin,52px);border-color:#8a6f4a}
+.actionbar button.pass-sep{margin-left:16px;margin-left:4vmin;margin-left:clamp(16px,4vmin,52px);border-color:#8a6f4a}
 body.landscape .actionbar button.pass-sep{margin-left:5vmin}
 .endmsg{width:100%;text-align:center;font-weight:700;color:var(--gold);font-size:clamp(13px,3.1vmin,25px)}
 .claimtitle{width:100%;text-align:center;font-size:clamp(11px,2.7vmin,21px);color:var(--muted)}
@@ -193,8 +198,8 @@ body.landscape .center{gap:.9vmin;padding:.8vmin;width:100%;height:100%;justify-
 body.landscape .wallinfo{font-size:2.8vmin}.wallinfo b{font-size:3.5vmin}
 body.landscape .wallpeek .wp-label{font-size:1.7vmin}body.landscape .wallpeek .tile.peek{font-size:1.7vmin;width:1.3em;height:1.75em}
 body.landscape .baobox,body.landscape .turninfo,body.landscape .waitinfo,body.landscape .konginfo{font-size:2.3vmin}
-body.landscape .actionbar{min-height:5.6vmin;gap:2.6vmin}
-body.landscape .actionbar button{font-size:1.9vmin;padding:.6vmin 1.6vmin}
+body.landscape .actionbar{min-height:6.2vmin;gap:2.6vmin}
+body.landscape .actionbar button{font-size:2.1vmin;padding:.72vmin 1.9vmin}
 body.landscape .logwrap{height:8.5vmin;font-size:1.8vmin}
 body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
 @media (max-height:430px){.logwrap{height:26px}.topbar{font-size:12px}}
@@ -249,7 +254,7 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
 <p>本游戏按你确认的口径实现：<b>只能夹胡（只胡一张）</b>。赢牌张必须以<b>坎张</b>（如 5、7 夹 6）或<b>边张</b>（1、2 胡 3 或 8、9 胡 7）补成顺子；<b>两面张不算胡</b>（如 5、6 听 4 或 7、2、3 听 1 或 4）。单钓、手把一、纯碰碰胡也都不算胡。</p>
     <h3>胡牌门槛（必须同时满足）</h3>
     <ul>
-      <li>已开门（吃过、碰过或杠过，禁止门清胡）</li>
+      <li>已开门（吃过、碰过、明杠或补杠；<b>暗杠不算开门</b>，禁止门清胡）</li>
       <li>三色全：条、饼、万三门都有</li>
       <li>有幺九：含 1 或 9，有风牌字牌可免</li>
       <li>至少一刻子；中、发、白做将可免</li>
@@ -262,7 +267,7 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
       <li><b>暗杠</b>：自己摸牌后手里凑齐 4 张相同，点「暗杠」</li>
       <li><b>补杠</b>：已碰出刻子后，又摸到第 4 张相同，点「补杠」把碰升级成杠</li>
       <li><b>明杠</b>：对手打出一张、自己手里有 3 张相同，点「杠」直接杠</li>
-      <li>杠后从牌墙补一张再出牌；中发白不能杠</li>
+      <li>杠后从牌墙补一张再出牌；<b>中、发、白也能成刻、碰与杠</b>（v2.7.0 起放开，此前只能做将）</li>
       <li>上家打出的牌若既能吃又能碰（或能杠），会同时列出多种选择由你挑</li>
     </ul>
     <h3>宝牌系统</h3>
@@ -285,7 +290,7 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
     <ul>
       <li><b>自摸 +1 番</b>：三家都按此番付；<b>点炮 +1 番</b>：只加给放炮者，另外两家比放炮者少一番（三家都付）</li>
       <li><b>庄家 +1 番</b>：胡牌者是庄时三家各多一番（分数翻倍）；别人胡牌时庄家作为付款方再多一番</li>
-      <li><b>没开门 +1 番</b>：付款方没有吃/碰/明杠（暗杠不算开门）时多一番</li>
+      <li><b>没开门 +1 番</b>：付款方没有吃/碰/明杠/补杠（暗杠不算开门）时多一番</li>
       <li>杠分按固定 1 分/个另加，不参与加番</li>
     </ul>
     <p><b>轮流坐庄</b>：庄家胡牌则连庄；别人胡牌则庄家掉庄，由下一家坐庄；荒庄流局也连庄。下一局从新庄家开始摸牌。</p>
@@ -331,6 +336,8 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
       <div class="cl-item"><span class="cl-date">2026-12-20 11:37</span><div><b>v2.5.0 计分/坐庄与界面音效升级</b>：①四家开局各 <b>200 分</b>，分数显示在名称后，累计计分，任一家负分即整场结束；②<b>轮流坐庄</b>——胡牌者连庄，别人胡牌掉庄给下一家，荒庄连庄；③自家牌放大、对家牌缩小，自家明显大于对家；④移除主界面「关于」按钮，统一从「⚙ 设置 → 关于」进入；⑤背景音乐开局默认关闭，可在设置里选曲或「🎲 随机一首」；⑥报听音效改为「听（第四声）牌了」，胡牌后追加 3 秒欢快庆祝音效。</div></div>
       <div class="cl-item"><span class="cl-date">2026-12-21 21:02</span><div><b>v2.5.1 操作防误触与音效补齐</b>：①底部按钮间距整体加大，「过」移到<b>最右侧</b>并加金色描边与额外留白，吃/碰/胡时不会再误触「过」；②暗杠、补杠、明杠按下均可听到「<b>杠</b>」的报牌音效（本地 MP3，与吃碰同一串行队列）；③修复「设置 → 关于」等子窗口的「<b>知道了</b>」按钮：按下即关闭弹窗回到主屏幕（原先两个按钮 id 重复，只有隐藏页那个被绑定）。</div></div>
       <div class="cl-item"><span class="cl-date">2026-12-21 23:35</span><div><b>v2.6.0 隐藏听牌 + 胡牌计分重做</b>：①报听<b>不再显示听哪张牌</b>（座位与日志只显示「听」），自己仍知道自己听什么，避免别人知道后不点炮；②计分改为<b>番即倍数</b>：得分 = 2^(番数−1) 分，基础 1 番（夹胡即基础）；自摸 +1、点炮 +1（只加给放炮者，三家都付）、庄家 +1（胡牌者是庄三家翻倍，别人胡牌时庄家多付一番）、没开门 +1；冲宝 +2、摸宝 +1；③<b>杠改为固定 1 分/个</b>（不加番）：胡牌者每个杠让三家各多付 1 分，付款方自己每个暗杠多付 1 分、明杠不多付；旧的「杠分池」取消。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-21 23:48</span><div><b>平板竖屏防误触兼容修复</b>：安卓 9 旧 WebView 不支持 clamp()，导致竖屏时底部按钮间距与「过」左侧留白失效、按钮过小容易误触；已为按钮间距、字号、内边距和「过」的留白增加 vmin/px 兜底值，横屏效果不变。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-23 22:41</span><div><b>v2.7.0 规则与按钮布局调整</b>：①<b>暗杠不算开门</b>——只有吃/碰/明杠/补杠才算开门，仅有暗杠仍视为门清，不能胡牌也不能报听；胡牌判定与「没开门 +1 番」计分统一为同一口径；②<b>中、发、白可以成刻、碰、杠</b>（此前只能做将），暗杠/明杠/补杠与胡牌拆解同步放开，AI 出牌不再优先打掉中发白；③底部「⚙ 设置」按钮与<b>吃/碰/杠/胡</b>按钮之间加大留白，避免误触设置；④在<b>保持原有按钮间距</b>的前提下把底部按钮整体放大一档（字号与内边距约 +15%），横竖屏均按 px→vmin→clamp 兜底；设置菜单上移以避开更高的操作栏。</div></div>
     </div>
 
     <p style="color:#bcd7c9;font-size:.82em;line-height:1.6">提示：APK 仅适用于安卓手机/平板；iPhone/iPad 请用上方网页版的「添加到主屏幕」。两个版本可以同时安装，互不覆盖。</p>
