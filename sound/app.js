@@ -16,6 +16,9 @@
   var MATCH = freshMatch();
   var landscapeMode = null; // null=跟随物理方向, true=强制横屏布局, false=强制竖屏布局
   var generation = 0; // 局次：避免上一局排队的声音回调推进新局
+  var undoStack = []; // v2.8.0 回退栈：每次玩家操作前保存整局快照，最多 10 步
+  var MAX_UNDO = 10;
+  var suppressUndo = false; // 吃/碰/杠后紧接着的同回合出牌，与前面的操作合并为一步回退
 
   /* 音效：打牌报牌名、吃、碰、听、胡 */
   function sfxTile(t) { SND.playTile(t); }
@@ -133,6 +136,7 @@
 
   function newGame(opts) {
     opts = opts || {};
+    resetUndo();
     var scores = opts.scores || MATCH.scores.slice();
     var dealer = (opts.dealer === undefined) ? MATCH.dealer : opts.dealer;
     MATCH.scores = scores.slice();
@@ -603,8 +607,7 @@
       '<div class="turninfo">' + (S.phase === 'play' ? '轮到 ' + S.players[S.turn].name : '本局结束') + '</div>' +
       '<div class="waitinfo">' + (p0.ready ? '你听 ' + L.tileText(p0.wait) : '') + '</div>' +
       peekBottom;
-    $('btnCheat').classList.toggle('active', cheatMode);
-    $('btnCheat').textContent = cheatMode ? '作弊中' : '作弊';
+    syncCheatMenuUI(); // 同步「作弊模式」父按钮 / 明牌 / 回退 状态
     if (S.phase === 'play' && S.turn !== 0 && !S.pending) $('actionbar').innerHTML = '';
   }
 
@@ -616,7 +619,7 @@
         Array.prototype.forEach.call(b.attributes, function (a) {
           if (a.name.indexOf('data-') === 0) d[a.name.slice(5)] = a.value;
         });
-        humanAction(d);
+        humanAction(d, b);
       };
     });
   }
@@ -649,8 +652,8 @@
       });
     }
     html += '<button class="ghost" data-act="hint">提示出牌</button>';
-    html += '<button class="' + (cheatMode ? 'primary' : 'ghost') + '" data-act="cheat">' +
-      (cheatMode ? '关闭作弊' : '作弊模式') + '</button>';
+    // v2.8.0：「作弊模式」改为父按钮，点击展开子按钮「明牌 / 回退」
+    html += '<button class="' + ((cheatMode || cheatMenuOpen()) ? 'primary' : 'ghost') + '" data-act="cheat">作弊模式</button>';
     html += '<button class="ghost" data-act="stats">统计</button>';
     html += '<button class="ghost util-sep" data-act="settings">⚙ 设置</button>';
     $('actionbar').innerHTML = html;
@@ -702,31 +705,83 @@
     bindActions();
   }
 
+  /* ---------- v2.8.0 回退（事务式快照，最多 10 步） ----------
+     在每次「玩家操作」真正改变牌局前保存整局快照（含分数/庄家/日志）；
+     回退时弹出最近一步并恢复，连续按可逐步往前回退。
+     吃/碰/明杠以及随后的同回合出牌视为同一步操作（suppressUndo 标记）。 */
+  function cloneSnap(o) { return JSON.parse(JSON.stringify(o)); }
+  function resetUndo() {
+    undoStack = [];
+    suppressUndo = false;
+    if (cheatMenuEl) cheatMenuEl.classList.remove('open');
+    syncCheatMenuUI();
+  }
+  function pushUndo() {
+    if (!S || S.phase !== 'play') return;
+    var humanClaim = S.pending && S.pending.claim && S.pending.claim.idx === 0;
+    if (!humanClaim && S.turn !== 0) return;
+    undoStack.push({ s: cloneSnap(S), m: cloneSnap(MATCH) });
+    if (undoStack.length > MAX_UNDO) undoStack.shift(); // 最多保留 10 步
+    syncCheatMenuUI();
+  }
+  function undo() {
+    if (!undoStack.length) return false;
+    var snap = undoStack.pop();
+    if (timer) { clearTimeout(timer); timer = null; }
+    generation++; // 让旧的 AI 定时与音效回调全部失效
+    try { SND.flush(); } catch (e) {}
+    S = cloneSnap(snap.s);
+    MATCH = cloneSnap(snap.m);
+    suppressUndo = false;
+    S.hint = null;
+    renderLog();
+    render();
+    if (S.phase === 'play') {
+      var humanClaim = S.pending && S.pending.claim && S.pending.claim.idx === 0;
+      if (humanClaim) renderClaimActions();
+      else if (S.turn === 0) renderHumanActions();
+      else later(function () { if (S.phase === 'play' && S.turn !== 0 && !S.pending) aiTurn(S.turn); }, 300);
+    }
+    syncCheatMenuUI();
+    return true;
+  }
+
   /* ---------- 玩家操作 ---------- */
-  function humanAction(d) {
+  function humanAction(d, el) {
     var p = S.players[0];
     if (!p) return;
+    function beginTx() {
+      if (suppressUndo) suppressUndo = false;
+      else pushUndo();
+    }
     switch (d.act) {
       case 'discard':
         if (S.phase !== 'play' || S.turn !== 0 || S.pending) return;
+        if (p.hand.indexOf(d.t) < 0) return;
+        beginTx();
         S.hint = null;
         doDiscard(0, d.t);
         break;
       case 'zimo':
         if (S.phase !== 'play') return;
+        beginTx();
         winGame(0, 'zimo', p.lastDrawn, null);
         break;
       case 'ready': {
         if (S.phase !== 'play' || p.ready) return;
         var ix = p.hand.indexOf(d.t);
         if (ix < 0) return;
-        declareReady(0, d.wait || L.getWaits(p.hand.slice(0, ix).concat(p.hand.slice(ix + 1)), p.melds, 0)[0]);
+        var wait = d.wait || L.getWaits(p.hand.slice(0, ix).concat(p.hand.slice(ix + 1)), p.melds, 0)[0];
+        beginTx();
+        declareReady(0, wait);
         if (S.phase !== 'play') return;
         doDiscard(0, d.t);
         break;
       }
       case 'kong':
         if (S.phase !== 'play' || S.turn !== 0 || S.pending) return;
+        beginTx();
+        suppressUndo = true; // 杠 + 补牌 + 随后出牌合并为一步回退
         doKong(0, d.t, d.kind || 'concealed');
         break;
       case 'hint': {
@@ -738,19 +793,35 @@
         break;
       }
       case 'claim-win':
+        if (S.phase !== 'play' || !S.pending || !S.pending.claim || !S.pending.claim.win) return;
+        beginTx();
         winGame(0, 'dianpao', S.pending.tile, S.pending.from);
         break;
       case 'claim-pong':
+        if (S.phase !== 'play' || !S.pending || !S.pending.claim || !S.pending.claim.pong) return;
+        beginTx();
+        suppressUndo = true; // 碰 + 随后出牌合并为一步
         applyMeld(0, 'pong', S.pending.tile, S.pending.from, null);
         break;
       case 'claim-kong':
+        if (S.phase !== 'play' || !S.pending || !S.pending.claim || !S.pending.claim.kong) return;
+        beginTx();
+        suppressUndo = true; // 明杠 + 补牌 + 随后出牌合并为一步
         doKong(0, S.pending.tile, 'open', S.pending.from);
         break;
-      case 'claim-chow':
-        applyMeld(0, 'chow', S.pending.tile, S.pending.from,
-          S.pending.claim.chows[parseInt(d.chow, 10) || 0]);
+      case 'claim-chow': {
+        if (S.phase !== 'play' || !S.pending || !S.pending.claim || !S.pending.claim.chows || !S.pending.claim.chows.length) return;
+        var ci = parseInt(d.chow, 10) || 0;
+        if (ci < 0 || ci >= S.pending.claim.chows.length) return;
+        beginTx();
+        suppressUndo = true; // 吃 + 随后出牌合并为一步
+        applyMeld(0, 'chow', S.pending.tile, S.pending.from, S.pending.claim.chows[ci]);
         break;
+      }
       case 'pass': {
+        if (S.phase !== 'play' || !S.pending) return;
+        beginTx();
+        suppressUndo = false;
         var rest = S.pending.rest, from = S.pending.from, tile = S.pending.tile;
         S.pending = null;
         render();
@@ -771,10 +842,20 @@
         log('重新开局：四家各 ' + START_SCORE + ' 分');
         break;
       case 'cheat':
+        // 父按钮：展开/收起「明牌 / 回退」子按钮
+        toggleCheatMenu(el || document.querySelector('#actionbar button[data-act="cheat"]') || $('btnCheat'));
+        break;
+      case 'reveal':
+        // 原子按钮「作弊模式」的功能：公开所有玩家手牌 + 牌墙前后预览
         cheatMode = !cheatMode;
+        S.hint = null;
         render();
         if (S.phase === 'play' && S.turn === 0 && !S.pending) renderHumanActions();
-        log(cheatMode ? '作弊模式已开启：所有玩家手牌公开' : '作弊模式已关闭');
+        log(cheatMode ? '明牌已开启：所有玩家手牌公开，并显示牌墙预览' : '明牌已关闭');
+        syncCheatMenuUI();
+        break;
+      case 'undo':
+        undo();
         break;
       case 'rules':
         openAbout('rules');
@@ -810,6 +891,9 @@
     remainingBao: function () { return baoRemaining(); },
     newGame: function () { newGame(); },
     nextRound: function () { startNextRound(); },
+    undo: function () { return undo(); },
+    undoCount: function () { return undoStack.length; },
+    cheatMode: function () { return cheatMode; },
     match: function () { return MATCH; },
     win: function (idx, type, tile, from) { winGame(idx, type, tile, from); },
     settle: function (idx, type, from) { return settleList(idx, type, from); },
@@ -892,7 +976,8 @@
   });
   syncBgmBtn();
 
-  $('btnCheat').onclick = function () { humanAction({ act: 'cheat' }); };
+  // v2.8.0：设置菜单里的「作弊模式」也作为父菜单入口，展开「明牌 / 回退」子按钮
+  $('btnCheat').onclick = function () { toggleCheatMenu(this); };
   // —— 关于弹窗四标签页 ——
   function setAboutTab(tab) {
     var tabs = document.querySelectorAll('#aboutModal .about-tab');
@@ -917,9 +1002,79 @@
   })();
   // —— 设置菜单：由底部操作栏「⚙ 设置」按钮唤出 ——
   var settingsMenuEl = $('settingsMenu');
+  var cheatMenuEl = $('cheatMenu');
   function closeSettings() {
     if (settingsMenuEl) settingsMenuEl.classList.remove('open');
   }
+  // v2.8.0 作弊模式子菜单状态 / 按钮文案
+  function cheatMenuOpen() {
+    return !!(cheatMenuEl && cheatMenuEl.classList.contains('open'));
+  }
+  function syncCheatMenuUI() {
+    var rev = $('btnReveal'), un = $('btnUndo');
+    if (rev) {
+      rev.classList.toggle('active', cheatMode);
+      rev.textContent = cheatMode ? '明牌中' : '明牌';
+    }
+    if (un) {
+      un.textContent = '↶ 回退 (' + undoStack.length + ')';
+      un.disabled = undoStack.length === 0;
+    }
+    var open = cheatMenuOpen();
+    var sb = $('btnCheat');
+    if (sb) {
+      sb.classList.toggle('active', cheatMode || open);
+      sb.textContent = cheatMode ? '明牌中' : '作弊模式';
+    }
+    var barBtn = document.querySelector('#actionbar button[data-act="cheat"]');
+    if (barBtn) {
+      barBtn.classList.toggle('primary', cheatMode || open);
+      barBtn.classList.toggle('ghost', !(cheatMode || open));
+    }
+  }
+  // 把弹层定位到触发按钮上方（放不下则下方），兼容安卓9 绝对坐标
+  function positionPopup(menu, anchor) {
+    if (!menu || !anchor) return;
+    var r = anchor.getBoundingClientRect();
+    var mh = menu.offsetHeight || 110;
+    var mw = menu.offsetWidth || 150;
+    var left = Math.max(6, Math.min(r.left + r.width / 2 - mw / 2, window.innerWidth - mw - 6));
+    var top = r.top - mh - 8;
+    if (top < 6) top = Math.min(r.bottom + 8, window.innerHeight - mh - 6);
+    menu.style.left = left + 'px';
+    menu.style.top = Math.max(6, top) + 'px';
+    menu.style.bottom = 'auto';
+  }
+  function toggleCheatMenu(anchor) {
+    if (!cheatMenuEl) return;
+    var willOpen = !cheatMenuEl.classList.contains('open');
+    if (willOpen) {
+      closeSettings(); // 父菜单与设置菜单互斥，避免叠在一起
+      syncCheatMenuUI();
+      cheatMenuEl.classList.add('open');
+      positionPopup(cheatMenuEl, anchor || $('btnCheat'));
+    } else {
+      cheatMenuEl.classList.remove('open');
+    }
+    syncCheatMenuUI();
+  }
+  function closeCheatMenu() {
+    if (cheatMenuEl) cheatMenuEl.classList.remove('open');
+    syncCheatMenuUI();
+  }
+  (function bindCheatMenu() {
+    var menu = cheatMenuEl;
+    if (!menu) return;
+    $('btnReveal').onclick = function () { humanAction({ act: 'reveal' }); };
+    $('btnUndo').onclick = function () { humanAction({ act: 'undo' }); };
+    document.addEventListener('click', function (e) {
+      if (!menu.classList.contains('open')) return;
+      var t = e.target;
+      if (menu.contains(t)) return;
+      if (t && (t.id === 'btnCheat' || (t.getAttribute && t.getAttribute('data-act') === 'cheat'))) return;
+      closeCheatMenu();
+    });
+  })();
   // 把菜单定位到底部「设置」按钮上方，兼容横竖屏；老 WebView 用绝对坐标而非 inset
   function positionSettings() {
     if (!settingsMenuEl) return;
@@ -938,7 +1093,10 @@
   function toggleSettings() {
     if (!settingsMenuEl) return;
     var willOpen = !settingsMenuEl.classList.contains('open');
-    if (willOpen) positionSettings();
+    if (willOpen) {
+      closeCheatMenu(); // 打开设置时收起作弊模式子菜单
+      positionSettings();
+    }
     settingsMenuEl.classList.toggle('open', willOpen);
   }
   (function bindSettings() {

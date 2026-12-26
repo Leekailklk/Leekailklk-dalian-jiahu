@@ -36,6 +36,10 @@ body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSys
 .settings-menu button#btnSound.muted{color:var(--muted);border-color:var(--line)}
 .settings-menu button#btnBgm{color:var(--gold);border-color:var(--gold)}
 .settings-menu button#btnBgm.on{background:var(--gold);color:#3a2a00;border-color:var(--gold);font-weight:800}
+/* v2.8.0：作弊模式子菜单（明牌 / 回退） */
+.cheat-menu{z-index:32}
+.settings-menu button#btnReveal.active{background:var(--gold);color:#3a2a00;border-color:var(--gold);font-weight:800}
+.settings-menu button:disabled{opacity:.42}
 body.landscape .settings-menu button{font-size:1.9vmin;padding:.8vmin 1.6vmin;margin:0;border-radius:.7vmin}
 /* 关于弹窗四标签页 */
 .about-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px;border-bottom:1px solid var(--line);padding-bottom:8px}
@@ -222,12 +226,17 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
   <div class="settings-menu" id="settingsMenu">
     <button id="btnSound" title="开关音效">🔊 音效</button>
     <button id="btnBgm" title="背景音乐">🎵 音乐</button>
-    <button id="btnCheat">作弊</button>
+    <button id="btnCheat">作弊模式</button>
     <button id="btnRules">规则</button>
     <button id="btnAbout">关于</button>
     <button id="btnStats">统计</button>
     <button id="btnLayout">横屏</button>
     <button id="btnNew">新一局</button>
+  </div>
+  <!-- v2.8.0 作弊模式子菜单：明牌（原作弊功能）与回退（最多10步） -->
+  <div class="settings-menu cheat-menu" id="cheatMenu">
+    <button id="btnReveal">明牌</button>
+    <button id="btnUndo" disabled>↶ 回退 (0)</button>
   </div>
 </div>
 
@@ -267,7 +276,7 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
       <li><b>暗杠</b>：自己摸牌后手里凑齐 4 张相同，点「暗杠」</li>
       <li><b>补杠</b>：已碰出刻子后，又摸到第 4 张相同，点「补杠」把碰升级成杠</li>
       <li><b>明杠</b>：对手打出一张、自己手里有 3 张相同，点「杠」直接杠</li>
-      <li>杠后从牌墙补一张再出牌；<b>中、发、白也能成刻、碰与杠</b>（v2.7.0 起放开，此前只能做将）</li>
+      <li>杠后从牌墙补一张再出牌；<b>中、发、白不能碰</b>，但可以留作将牌、成刻，或<b>明杠/暗杠</b>（v2.8.0 起别人打出时不再出现「碰」，手里三张仍可明杠、四张仍可暗杠）</li>
       <li>上家打出的牌若既能吃又能碰（或能杠），会同时列出多种选择由你挑</li>
     </ul>
     <h3>宝牌系统</h3>
@@ -294,6 +303,11 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
       <li>杠分按固定 1 分/个另加，不参与加番</li>
     </ul>
     <p><b>轮流坐庄</b>：庄家胡牌则连庄；别人胡牌则庄家掉庄，由下一家坐庄；荒庄流局也连庄。下一局从新庄家开始摸牌。</p>
+    <h3>回退与明牌（v2.8.0）</h3>
+    <ul>
+      <li><b>回退</b>：类似 Word/Excel 的撤销，每按一次回到上一次玩家操作前的状态，可连续回退，最多 <b>10 步</b>；吃/碰/杠与随后的同回合出牌算一步，误碰后回退可直接重新选择吃或碰；回退同时恢复分数、庄家、牌墙、弃牌与日志，并取消尚未执行的 AI 动作。</li>
+      <li><b>作弊模式</b>：底部「作弊模式」按钮改为父按钮，展开子按钮「<b>明牌</b>」与「<b>回退</b>」；「明牌」保留原作弊功能（公开四家手牌 + 中间栏牌墙前后各 5 张预览）；「⚙ 设置 → 作弊模式」也可进入同一子菜单。</li>
+    </ul>
     <p style="color:#bcd7c9;font-size:12px">单机练习版：AI 会自动碰吃、开杠、抢先报听，供练习手速与听牌判断使用。可从「⚙ 设置 → 规则」或「关于 → 规则」标签查看本页。</p>
     </div>
     <div class="about-pane" data-pane="author">
@@ -338,6 +352,7 @@ body.landscape .endmsg{font-size:2.4vmin}.claimtitle{font-size:2vmin}
       <div class="cl-item"><span class="cl-date">2026-12-21 23:35</span><div><b>v2.6.0 隐藏听牌 + 胡牌计分重做</b>：①报听<b>不再显示听哪张牌</b>（座位与日志只显示「听」），自己仍知道自己听什么，避免别人知道后不点炮；②计分改为<b>番即倍数</b>：得分 = 2^(番数−1) 分，基础 1 番（夹胡即基础）；自摸 +1、点炮 +1（只加给放炮者，三家都付）、庄家 +1（胡牌者是庄三家翻倍，别人胡牌时庄家多付一番）、没开门 +1；冲宝 +2、摸宝 +1；③<b>杠改为固定 1 分/个</b>（不加番）：胡牌者每个杠让三家各多付 1 分，付款方自己每个暗杠多付 1 分、明杠不多付；旧的「杠分池」取消。</div></div>
       <div class="cl-item"><span class="cl-date">2026-12-21 23:48</span><div><b>平板竖屏防误触兼容修复</b>：安卓 9 旧 WebView 不支持 clamp()，导致竖屏时底部按钮间距与「过」左侧留白失效、按钮过小容易误触；已为按钮间距、字号、内边距和「过」的留白增加 vmin/px 兜底值，横屏效果不变。</div></div>
       <div class="cl-item"><span class="cl-date">2026-12-23 22:41</span><div><b>v2.7.0 规则与按钮布局调整</b>：①<b>暗杠不算开门</b>——只有吃/碰/明杠/补杠才算开门，仅有暗杠仍视为门清，不能胡牌也不能报听；胡牌判定与「没开门 +1 番」计分统一为同一口径；②<b>中、发、白可以成刻、碰、杠</b>（此前只能做将），暗杠/明杠/补杠与胡牌拆解同步放开，AI 出牌不再优先打掉中发白；③底部「⚙ 设置」按钮与<b>吃/碰/杠/胡</b>按钮之间加大留白，避免误触设置；④在<b>保持原有按钮间距</b>的前提下把底部按钮整体放大一档（字号与内边距约 +15%），横竖屏均按 px→vmin→clamp 兜底；设置菜单上移以避开更高的操作栏。</div></div>
+      <div class="cl-item"><span class="cl-date">2026-12-26 12:13</span><div><b>v2.8.0 规则调整 + 回退 + 明牌/作弊模式改版</b>：①<b>中、发、白不能碰</b>（别人打出时不再出现「碰」），但仍可留作将牌、成刻，或明杠/暗杠；②新增<b>回退</b>按钮（类似 Word/Excel 撤销）：每按一次回到上一次玩家操作前的状态，可连续回退，最多 <b>10 步</b>；吃/碰/杠与随后的出牌合并为一步，误碰后回退可直接重新选择吃或碰；回退同时恢复分数、庄家、牌墙、弃牌与日志，并取消未执行的 AI 动作；③原「作弊模式」按钮改为父按钮，展开子按钮「<b>明牌</b>」（原作弊模式功能：公开四家手牌 + 牌墙前后预览）与「<b>回退</b>」；「⚙ 设置 → 作弊模式」也可进入同一子菜单。</div></div>
     </div>
 
     <p style="color:#bcd7c9;font-size:.82em;line-height:1.6">提示：APK 仅适用于安卓手机/平板；iPhone/iPad 请用上方网页版的「添加到主屏幕」。两个版本可以同时安装，互不覆盖。</p>

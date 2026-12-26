@@ -67,7 +67,8 @@
     if (groupCount <= 0) return results;
     var first = keys[0];
 
-    /* 刻子：中、发、白也可以成刻（v2.7.0 起放开，此前只能做将） */
+    /* 刻子：中、发、白可以成刻（v2.7.0 起放开）；v2.8.0 仅禁止「碰」，
+       即别人打出时不能碰，手里自带的三张仍可成刻/暗刻 */
     if (c[first] >= 3) {
       c[first] -= 3;
       var pongs = findDecompositions(c, groupCount - 1);
@@ -196,10 +197,12 @@
   }
 
   function canPong(hand, tile, melds) {
+    // v2.8.0：中、发、白不能碰（仍可做将、成刻、明杠/暗杠）
+    if (ZHONGBAI[tile]) return false;
     return (counts(hand)[tile] || 0) >= 2 && (!melds || melds.length < 3);
   }
 
-  /* 杠的分工（v2.7.0 起中、发、白同样可成刻/杠）：
+  /* 杠的分工（v2.7.0 起中、发、白可成刻/杠；v2.8.0 仅禁止碰，中发白仍可明杠/暗杠）：
      暗杠 concealed：自己摸牌后手里有 4 张相同
      补杠 added：自己已碰出 3 张，手里又摸到同款第 4 张，把碰升级成杠
      明杠 open：别人打出一张，自己手里有 3 张相同，直接杠 */
@@ -239,7 +242,7 @@
     for (var j = 0; j < uniq.length; j++) {
       var tile = uniq[j], suit = tile[1], num = parseInt(tile[0], 10), score = 0;
       if (suit === 'z') {
-        // 中发白现已可成刻/杠，不再额外惩罚（旧版 num>=5 会优先被打出）
+        // 中发白可成刻/杠，但不能碰；仍按刻子/将牌价值留牌，不额外惩罚
         score = (c[tile] || 0) * 4;
       } else {
         score = (c[tile] || 0) * 3;
